@@ -435,38 +435,55 @@ const lantern=new THREE.PointLight('#ffd2a0',1.3,300,0);scene.add(lantern);
 const LP=[];for(let i=0;i<8;i++){const l=new THREE.PointLight('#fff',0,240,0);scene.add(l);LP.push(l)}
 
 // characters
-function knightModel(){const root=new THREE.Group(),fig=new THREE.Group(),inner=new THREE.Group();root.add(fig);fig.add(inner);fig.position.y=22;inner.position.y=-22;
+// the knight is rigged: hips carry the legs (hip and knee joints), the torso carries the head, cape and arms (shoulder, elbow, wrist);
+// +x is forward, +z is the sword side, and a positive z rotation swings a hanging limb forward
+function knightModel(){const root=new THREE.Group(),fig=new THREE.Group(),inner=new THREE.Group();root.add(fig);fig.add(inner);fig.position.y=34;inner.position.y=-34;
   const steel=std('#b6c2d0',{metalness:.82,roughness:.28}),dark=std('#2b3038',{metalness:.55,roughness:.55}),red=std('#8e1f1f',{roughness:.9,side:THREE.DoubleSide}),gold=std('#d8b454',{metalness:.9,roughness:.25}),leather=std('#3d2a1e',{roughness:1}),gem=new THREE.MeshBasicMaterial({color:'#7ad8ff'});
+  const hips=new THREE.Group();hips.position.y=36;inner.add(hips);
+  const torso=new THREE.Group();torso.position.y=38;inner.add(torso);
+  const legs=[],knees=[],arms=[],elbows=[],hands=[];
   for(const s of [-1,1]){
-    M(new THREE.CylinderGeometry(4,5.5,18,10),steel,0,9,7*s,inner);M(new THREE.BoxGeometry(9,3,10),dark,0,18,7*s,inner);
-    M(new THREE.CylinderGeometry(5,6,16,10),steel,0,27,7*s,inner);M(new THREE.SphereGeometry(5,10,8),gold,0,35,7*s,inner);
-    const p=new THREE.Group();p.position.set(1,60,12*s);inner.add(p);
+    const leg=new THREE.Group();leg.position.set(0,-1,7*s);hips.add(leg);legs.push(leg);
+    M(new THREE.SphereGeometry(5,10,8),gold,0,0,0,leg);M(new THREE.CylinderGeometry(5,6,16,10),steel,0,-8,0,leg);
+    const knee=new THREE.Group();knee.position.y=-17;leg.add(knee);knees.push(knee);
+    M(new THREE.BoxGeometry(9,3,10),dark,0,0,0,knee);M(new THREE.CylinderGeometry(4.5,4,14,10),steel,0,-8,0,knee);M(new THREE.BoxGeometry(12,3,8),dark,2,-16.5,0,knee);
+    const p=new THREE.Group();p.position.set(1,22,12*s);torso.add(p);
     M(new THREE.SphereGeometry(8,12,8),steel,0,0,0,p).scale.set(1,.72,1);
     M(new THREE.BoxGeometry(14,4,10),steel,3,-6,0,p);
     M(new THREE.ConeGeometry(2.5,12,5),gold,-4,6,3*s,p).rotation.z=-.6;
-    M(new THREE.CylinderGeometry(3,4,18,8),steel,5,48,12*s,inner).rotation.z=.16;
-    M(new THREE.SphereGeometry(4,8,6),gold,9,39,12*s,inner);
-    M(new THREE.BoxGeometry(6,10,3),steel,6,70,7*s,inner);
+    M(new THREE.BoxGeometry(6,10,3),steel,6,32,7*s,torso);
+    const arm=new THREE.Group();arm.position.set(1,19,13*s);torso.add(arm);arms.push(arm);
+    M(new THREE.CylinderGeometry(3.5,3,14,8),steel,0,-7,0,arm);
+    const elbow=new THREE.Group();elbow.position.y=-14;arm.add(elbow);elbows.push(elbow);
+    M(new THREE.SphereGeometry(3.4,8,6),gold,0,0,0,elbow);M(new THREE.CylinderGeometry(3,3.8,11,8),steel,0,-6,0,elbow);
+    const hand=new THREE.Group();hand.position.y=-13;elbow.add(hand);hands.push(hand);
+    M(new THREE.SphereGeometry(4,8,6),gold,0,0,0,hand);
   }
-  M(new THREE.CylinderGeometry(8,9,6,14),dark,0,38,0,inner);
-  M(new THREE.CylinderGeometry(9,7,24,14),steel,0,51,0,inner);
-  M(new THREE.BoxGeometry(18,16,16),steel,0,54,0,inner);M(new THREE.BoxGeometry(5,18,18),gold,-7,54,0,inner);
-  M(new THREE.PlaneGeometry(16,28),red,9,48,0,inner).rotation.y=Math.PI/2;M(new THREE.OctahedronGeometry(3),gem,10,52,0,inner);
-  M(new THREE.CylinderGeometry(7,8,5,12),gold,0,66,0,inner);
-  M(new THREE.SphereGeometry(8,16,12),steel,1,74,0,inner);M(new THREE.BoxGeometry(3,2,13),std('#050505'),8,75,0,inner);
-  M(new THREE.ConeGeometry(3,17,6),red,-1,86,0,inner);M(new THREE.BoxGeometry(3,3,16),gold,-1,80,0,inner);
-  const cape=new THREE.Group();cape.position.set(-9,64,0);inner.add(cape);M(new THREE.PlaneGeometry(24,38),red,0,-19,0,cape).rotation.y=Math.PI/2;
+  M(new THREE.CylinderGeometry(8,9,6,14),dark,0,0,0,torso);
+  M(new THREE.CylinderGeometry(9,7,24,14),steel,0,13,0,torso);
+  M(new THREE.BoxGeometry(18,16,16),steel,0,16,0,torso);M(new THREE.BoxGeometry(5,18,18),gold,-7,16,0,torso);
+  M(new THREE.PlaneGeometry(16,28),red,9,10,0,torso).rotation.y=Math.PI/2;M(new THREE.OctahedronGeometry(3),gem,10,14,0,torso);
+  M(new THREE.CylinderGeometry(7,8,5,12),gold,0,28,0,torso);
+  const head=new THREE.Group();head.position.y=30;torso.add(head);
+  M(new THREE.SphereGeometry(8,16,12),steel,1,6,0,head);M(new THREE.BoxGeometry(3,2,13),std('#050505'),8,7,0,head);
+  M(new THREE.ConeGeometry(3,17,6),red,-1,18,0,head);M(new THREE.BoxGeometry(3,3,16),gold,-1,12,0,head);
+  const cape=new THREE.Group();cape.position.set(-9,26,0);torso.add(cape);M(new THREE.PlaneGeometry(24,38),red,0,-19,0,cape).rotation.y=Math.PI/2;
   for(let i=-2;i<=2;i++){const st=M(new THREE.PlaneGeometry(4,14+Math.abs(i)*3),red,0,-39,i*5,cape);st.rotation.y=Math.PI/2}
-  const shield=new THREE.Group();inner.add(shield);
+  // the shield is strapped to the outside of the left forearm, its face pointing away from the arm
+  const shield=new THREE.Group();shield.position.set(0,-6,-6);elbows[0].add(shield);shield.rotation.y=Math.PI/2;
   const plate=M(new THREE.CylinderGeometry(13,13,2.5,6),steel,0,0,0,shield);plate.rotation.z=Math.PI/2;
   M(new THREE.TorusGeometry(12,1.6,6,6),gold,1,0,0,shield).rotation.y=Math.PI/2;
   M(new THREE.SphereGeometry(4,10,8),gold,2.5,0,0,shield);M(new THREE.OctahedronGeometry(2.5),gem,4.5,0,0,shield);
-  const sword=new THREE.Group();sword.position.set(3,24,10);inner.add(sword);
-  M(new THREE.BoxGeometry(3,3,12),leather,2,0,0,sword);M(new THREE.BoxGeometry(3,4,18),gold,10,0,0,sword);M(new THREE.SphereGeometry(3,8,6),gold,-5,0,0,sword);
+  // the sword sits in the right fist, blade along the fist's +x
+  const sword=new THREE.Group();sword.position.x=-2;hands[1].add(sword);
+  M(new THREE.BoxGeometry(12,3,3),leather,2,0,0,sword);M(new THREE.BoxGeometry(3,4,18),gold,10,0,0,sword);M(new THREE.SphereGeometry(3,8,6),gold,-5,0,0,sword);
   const blade=new THREE.Group();blade.position.x=3;sword.add(blade);
   M(new THREE.BoxGeometry(46,2,5),steel,23,0,0,blade);M(new THREE.BoxGeometry(42,.8,1.2),std('#ffffff',{emissive:'#7ad8ff',emissiveIntensity:.5}),23,0,0,blade);
   M(new THREE.ConeGeometry(3,8,4),steel,48,0,0,blade).rotation.z=-Math.PI/2;
-  scene.add(root);return{root,fig,cape,shield,sword,blade,steel}}
+  // an Estus-style flask that appears in the left hand while drinking
+  const flask=new THREE.Group();flask.position.set(3,-3,0);hands[0].add(flask);flask.visible=false;
+  M(new THREE.SphereGeometry(3.6,10,8),new THREE.MeshBasicMaterial({color:'#ffa840'}),0,0,0,flask);M(new THREE.CylinderGeometry(1.2,1.6,4,6),gold,0,4,0,flask);glow('#ffb050',22,flask);
+  scene.add(root);return{root,fig,hips,torso,head,legs,knees,arms,elbows,hands,cape,shield,sword,blade,flask,steel}}
 const KN=knightModel();
 const slash=new THREE.Group(),slashM=flat(M(new THREE.RingGeometry(30,60,24,1,-1.1,2.2),add('#ffe6c0',{opacity:.8}),0,0,0,slash));slash.add(slashM);scene.add(slash);
 const guard=new THREE.Group();flat(M(new THREE.RingGeometry(19,25,16,1,-1,2),add('#6fa0e0',{opacity:.8}),0,0,0,guard));scene.add(guard);
@@ -667,10 +684,80 @@ function computeAim(){ray.setFromCamera({x:mx/W*2-1,y:-(my/H*2-1)},camera);if(ra
 function scr(x,h,y){tv.set(x,h,y).project(camera);return[(tv.x+1)/2*W,(1-tv.y)/2*H,tv.z<1]}
 const flashOn=(mats,on,c='#ffffff')=>{for(const m of mats){m.emissive.set(on?c:'#000');m.emissiveIntensity=on?.9:0}};
 
-let lastPX=P.x,lastPY=P.y,frame=0;
+// player animation: each frame builds a target pose (joint angles) from the player's state, and the knight eases toward it
+const ease={io:k=>k<.5?2*k*k:1-2*(1-k)*(1-k),out:k=>1-(1-k)**3,in:k=>k*k*k},clamp01=k=>Math.max(0,Math.min(1,k));
+// rest pose: sword low and forward, shield arm bent across the hip
+const REST={fx:0,fy:0,hy:0,tx:0,ty:0,tz:-.06,hd:0,hdy:0,l0:0,l1:0,k0:0,k1:0,rsx:-.12,rsy:0,rsz:.3,re:.8,rw:-1.45,lsx:.12,lsy:0,lsz:.35,le:1.1,lw:0,cape:.15};
+const ATK_WIND={...REST,fx:-2,ty:-.75,tz:.05,hdy:.4,rsx:-.15,rsy:-1.25,rsz:1.45,re:.35,rw:-1.75,lsz:.7,le:1.3,l0:.3,l1:-.25,k1:-.35};
+const ATK_STRIKE={...REST,fx:9,fy:-4,ty:.5,tz:-.3,hdy:-.3,rsx:-.1,rsy:.65,rsz:1.45,re:.05,rw:-1.6,lsz:.2,lsx:.5,le:.9,l0:.65,k0:-.6,l1:-.55,k1:-.35};
+const POSE={...REST};let walkPh=0,faceYaw=0,lastPX=P.x,lastPY=P.y,frame=0;
+const mix=(a,b,k)=>{const o={};for(const n in a)o[n]=a[n]+(b[n]-a[n])*k;return o};
+function animateKnight(dt,t){
+  const vx=(P.x-lastPX)/Math.max(dt,1e-3),vy=(P.y-lastPY)/Math.max(dt,1e-3);lastPX=P.x;lastPY=P.y;
+  const speed=P.roll>0||P.dead>0?0:Math.hypot(vx,vy),walk=Math.min(1.2,speed/170);
+  let T={...REST},flip=0,rate=16,yaw=P.face,sink=0;
+  // breathing
+  T.tz+=Math.sin(t*2.2)*.025;T.fy+=Math.sin(t*2.2)*.4;T.rsz+=Math.sin(t*2.2)*.03;
+  if(P.dead>0){
+    // death: buckle to the knees, then topple forward; into the chasm, fall away
+    const k=3-P.dead,kneel=ease.io(clamp01(k/.45)),fall=ease.in(clamp01((k-.55)/.45));
+    Object.assign(T,{l0:.1*kneel,l1:-.1*kneel,k0:-1.5*kneel,k1:-1.6*kneel,fy:-15*kneel,tz:-.35*kneel,hd:-.4*kneel,rsz:.1,re:.3,rw:-.6,lsz:.1,le:.4,rsx:-.35,lsx:.35});
+    flip=-1.35*fall;T.fy-=8*fall;rate=12;yaw=faceYaw;
+    if(inVoid(P.x,P.y)){sink=-560*k*k;flip=-k*2.5;T.rsz=2.6;T.lsz=2.6}
+  }else if(P.roll>0){
+    // roll: tuck into a ball, flip once along the roll direction, land in a crouch
+    const k=1-P.roll/.4,tuck=Math.min(1,Math.sin(Math.PI*k)*2.2);
+    yaw=Math.atan2(P.rollDir[1],P.rollDir[0]);flip=-Math.PI*2*ease.io(clamp01(k/.9));rate=60;
+    Object.assign(T,mix(T,{...T,l0:1.7,l1:1.5,k0:-2.3,k1:-2.2,tz:-.8,hd:-.5,rsz:1.1,re:1.7,rw:-1.2,lsz:1.2,le:1.8,fy:-10,cape:1.2},tuck));
+  }else if(P.atk>0){
+    // attack: wind up to the right, sweep across in a lunge, hold, then recover
+    const p=1-P.atk/.4;rate=38;
+    T=p<.18?mix(REST,ATK_WIND,ease.io(p/.18)):p<.45?mix(ATK_WIND,ATK_STRIKE,ease.out((p-.18)/.27)):mix(ATK_STRIKE,REST,ease.io(clamp01((p-.62)/.38)));
+  }else if(P.heal>0){
+    // drink: raise the flask to the visor, tip the head back, lower it
+    const k=1-P.heal/.9,up=ease.io(clamp01(k/.3))*(1-ease.io(clamp01((k-.8)/.2)));
+    Object.assign(T,mix(T,{...T,lsz:1.55,lsx:-.55,le:2.1,lw:-.6,hd:.4,tz:.08,rsz:.15,re:.5},up));
+  }else if(P.cast>0){
+    const sp=P.castType.startsWith('spell'),dur=P.castType==='bolt'?.28:P.castType==='mend'?.7:SPELLS[+P.castType.slice(5)].cast,k=1-P.cast/dur;rate=30;
+    if(P.castType==='bolt')Object.assign(T,{ty:-.35+.6*ease.out(k),rsz:.9+.6*ease.out(k),re:1.2-1.15*ease.out(k),rw:-1.57,rsx:-.15,tz:-.12,fx:3*k});
+    else if(P.castType==='mend')Object.assign(T,{rsz:.55,re:1.35,rw:-.3,rsx:.25,lsz:.9,le:1.6,lsx:-.2,hd:-.3+.5*ease.io(k),tz:-.12,k0:-.25,k1:-.25,fy:-2});
+    else if(sp){const up=ease.out(clamp01(k/.7)),down=ease.in(clamp01((k-.7)/.3));
+      Object.assign(T,{rsz:1.4+1.5*up-1.3*down,re:.15,rw:-1.57,rsx:-.15,lsz:1.1*up,lsx:.9*up,le:.3,tz:.18*up-.35*down,hd:.25*up-.3*down,fy:3*up-5*down,k0:-.4*down,k1:-.4*down})}
+  }else if(P.block){
+    // block: shield forearm across the chest, crouched, sword drawn back
+    Object.assign(T,{lsx:-.1,lsy:-1.15,lsz:.75,le:1.25,tz:-.18,ty:.2,k0:-.45,k1:-.45,l0:.25,l1:.15,fy:-3,rsz:-.1,re:.9,rw:-.9,rsx:-.25,hd:-.08});
+  }
+  // stagger after a broken guard, flinch when hit
+  if(P.dead<=0&&P.roll<=0){
+    if(P.recov>.3)Object.assign(T,{tz:.3+Math.sin(t*22)*.04,hd:.3,lsz:-.4,lsx:.9,rsz:-.3,rsx:-.9,k0:-.5,k1:-.4,fy:-4,fx:-3});
+    if(hitFlash>0){const h=hitFlash/.25;T.tz+=.35*h;T.hd+=.3*h;T.fx-=5*h;rate=Math.max(rate,30)}}
+  // walk cycle layered on top: legs stride along the movement direction (backpedal and strafe too), arms counter-swing
+  if(walk>.05&&P.dead<=0&&P.roll<=0){
+    let rel=Math.atan2(vy,vx)-P.face;rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+    const back=Math.abs(rel)>Math.PI/2;if(back)rel-=Math.sign(rel)*Math.PI;
+    walkPh+=(back?-1:1)*speed*dt/68*Math.PI;
+    const a=Math.min(1,walk)*(P.atk>0?.4:1),s0=Math.sin(walkPh),s1=Math.sin(walkPh+Math.PI);
+    T.hy=-Math.max(-1.2,Math.min(1.2,rel))*(P.atk>0?0:1);
+    T.l0+=s0*.6*a;T.l1+=s1*.6*a;T.k0-=Math.max(0,Math.cos(walkPh))*1.1*a;T.k1-=Math.max(0,Math.cos(walkPh+Math.PI))*1.1*a;
+    T.fy+=Math.abs(Math.cos(walkPh))*2*a-1.5*a;T.tz-=(back?-.04:.12)*a;T.ty+=s0*.1*a;T.hdy-=s0*.08*a;
+    if(P.atk<=0&&!P.block&&P.cast<=0&&P.heal<=0){T.rsz-=s0*.35*a;T.lsz-=s1*.3*a}
+    T.cape+=.4*a;
+  }
+  if(P.roll>0)T.cape=1.2;
+  const r=1-Math.exp(-rate*dt);for(const n in T)POSE[n]+=(T[n]-POSE[n])*r;
+  // turn toward the aim smoothly, along the shortest way round
+  let dy=yaw-faceYaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));faceYaw+=dy*(P.roll>0||P.atk>0?1:1-Math.exp(-22*dt));
+  const p=POSE;KN.root.visible=true;KN.root.position.set(P.x,sink,P.y);KN.root.rotation.y=-faceYaw;
+  KN.fig.position.set(p.fx,34+p.fy,0);KN.fig.rotation.z=flip;KN.hips.rotation.y=p.hy;
+  KN.torso.rotation.set(p.tx,p.ty,p.tz);KN.head.rotation.set(0,p.hdy,p.hd);
+  KN.legs[0].rotation.z=p.l0;KN.legs[1].rotation.z=p.l1;KN.knees[0].rotation.z=p.k0;KN.knees[1].rotation.z=p.k1;
+  KN.arms[1].rotation.set(p.rsx,p.rsy,p.rsz);KN.elbows[1].rotation.z=p.re;KN.hands[1].rotation.z=p.rw;
+  KN.arms[0].rotation.set(p.lsx,p.lsy,p.lsz);KN.elbows[0].rotation.z=p.le;KN.hands[0].rotation.z=p.lw;
+  KN.cape.rotation.z=-p.cape+Math.sin(t*6)*.06;KN.flask.visible=P.heal>0&&P.dead<=0;
+}
+
 function draw(dt){
   const t=performance.now()/1000;frame++;
-  const moving=Math.hypot(P.x-lastPX,P.y-lastPY)/Math.max(dt,1e-3)>20;lastPX=P.x;lastPY=P.y;
   // camera
   const ck=1-Math.exp(-6*dt);camFocus.x+=(P.x-camFocus.x)*ck;camFocus.z+=(P.y-camFocus.z)*ck;
   camera.position.copy(camFocus).add(CAMOFF);if(shake>0){camera.position.x+=(Math.random()-.5)*shake*1.6;camera.position.y+=(Math.random()-.5)*shake*1.6}
@@ -690,14 +777,11 @@ function draw(dt){
   for(const a of AR){a.runes.rotation.y=t*.25;a.hex.rotation.z=t*.2}
   dropM.visible=!!drop;if(drop)dropM.position.set(drop.x,14+Math.sin(t*3)*4,drop.y);
   // player
-  KN.root.visible=P.dead<=0;KN.root.position.set(P.x,0,P.y);
-  if(P.roll>0){KN.root.rotation.y=-Math.atan2(P.rollDir[1],P.rollDir[0]);KN.fig.rotation.z=-(1-P.roll/.4)*Math.PI*2;KN.fig.position.y=16}
-  else{KN.root.rotation.y=-P.face;KN.fig.rotation.z=0;KN.fig.position.y=22+(moving?Math.abs(Math.sin(t*12))*1.6:0)}
-  KN.cape.rotation.z=-(moving||P.roll>0?.55:.15)+Math.sin(t*6)*.06;
-  KN.shield.position.set(P.block?13:2,P.block?25:22,P.block?-1:-11);KN.shield.rotation.y=P.block?0:Math.PI/2*.85;
-  const atkOff=P.atk>0?(P.atk/.4-.5)*2.2:0;KN.sword.rotation.set(0,-atkOff,P.atk>0?0:-.35);KN.blade.scale.x=P.atk>0?1.55:1;
+  animateKnight(dt,t);
   KN.steel.emissive.set(P.heal>0?'#e8a040':'#000');KN.steel.emissiveIntensity=P.heal>0?.6:0;
-  slash.visible=P.dead<=0&&P.atk>.04&&P.atk<.32;if(slash.visible){const k=1-(P.atk-.04)/.28;slash.position.set(P.x,22,P.y);slash.rotation.y=-P.face;slashM.geometry.setDrawRange(0,Math.max(6,Math.ceil(k*24)*6));slashM.material.opacity=1-k*.7}
+  // the slash trail follows the blade: it grows during the swing, then fades
+  const ap=P.atk>0?1-P.atk/.4:1;slash.visible=P.dead<=0&&ap>.18&&ap<.8;
+  if(slash.visible){const k=Math.min(1,(ap-.18)/.27);slash.position.set(P.x,30,P.y);slash.rotation.y=-P.face;slashM.geometry.setDrawRange(0,Math.max(6,Math.ceil(ease.out(k)*24)*6));slashM.material.opacity=ap<.45?.8:.8*(1-(ap-.45)/.35)}
   guard.visible=P.dead<=0&&P.block;guard.position.set(P.x,3,P.y);guard.rotation.y=-P.face;
   castR.visible=P.dead<=0&&P.cast>0;if(castR.visible){const sp=P.castType.startsWith('spell')?SPELLS[+P.castType.slice(5)]:null;
     castR.position.set(P.x,2,P.y);castR.material.color.set(sp?sp.c:P.castType==='mend'?'#ffe678':'#6ebeff');castR.scale.setScalar((sp?1.7:1)+Math.sin(t*25)*.15)}
