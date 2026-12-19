@@ -17,7 +17,7 @@ canvas{width:100%;max-width:800px;height:auto;background:#111;border:1px solid #
 </head>
 <body>
 <canvas id="c" width="800" height="500"></canvas>
-<div class="help"><b>WASD</b> move · <b>Space</b> roll (brief invulnerability) · <b>Click / J</b> attack toward mouse · <b>Hold Shift / right-click</b> block · <b>E</b> drink flask (3), <b>Q</b> Soul Bolt (15 mana), <b>F</b> Mend heal (30 mana), <b>L</b> at a magical pillar to spend souls on Vitality, Strength, Faith, Arcane or Endurance. Everything costs stamina. Die and you drop your souls where you fell; reach them to get them back. Press <b>R</b> at a magical pillar to attune it as your checkpoint (enemies respawn). Fight through the courtyard, crypt, Ashen Bridge and Frostbound Cloister, and defeat three bosses: the Cinder Knight, the Frost Wraith Queen and the Void Sovereign. Beware imps (fast, weak), brutes (slow, deadly) and mages (ranged).</div>
+<div class="help"><b>WASD</b> move · <b>Space</b> roll (brief invulnerability) · <b>Click / J</b> attack toward mouse · <b>Hold Shift / right-click</b> block · <b>E</b> drink flask (3), <b>Q</b> Soul Bolt (15 mana), <b>F</b> Mend heal (30 mana), <b>G</b> cast your boss spell (each boss drops one; you hold one at a time and it is used up when cast: Cinder Comet, Glacial Lance, Void Rift), <b>L</b> at a magical pillar to spend souls on Vitality, Strength, Faith, Arcane or Endurance. Everything costs stamina. Die and you drop your souls where you fell; reach them to get them back. Press <b>R</b> at a magical pillar to attune it as your checkpoint (enemies respawn). Fight through the courtyard, crypt, Ashen Bridge and Frostbound Cloister, and defeat three bosses: the Cinder Knight, the Frost Wraith Queen and the Void Sovereign. Beware imps (fast, weak), brutes (slow, deadly) and mages (ranged).</div>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d');
 const W=800,H=500;
@@ -33,12 +33,67 @@ const WW=4900,WH=640,cam={x:0,y:0};
 const BF=[{x:60,y:320},{x:870,y:330},{x:2240,y:320},{x:2770,y:320},{x:3610,y:320},{x:4370,y:320}];
 const BONFIRE=BF[0];
 const BOLTS=[],PART=[];let hitFlash=0;
+// Boss-dropped spells: hold one at a time, each is used up when cast.
+const SPELLS={
+  comet:{name:'Cinder Comet',mp:35,cast:.5,c:'#ff7a30',rgb:'255,122,48'},
+  lance:{name:'Glacial Lance',mp:30,cast:.3,c:'#9adcff',rgb:'154,220,255'},
+  rift:{name:'Void Rift',mp:40,cast:.4,c:'#c070ff',rgb:'192,112,255'}};
+const GROUND=[],FX=[];
+function foes(){return [...enemies,...(boss&&boss.alive?[boss]:[])]}
+function hitFoe(e,d,c){e.hp-=d;e.flash=.1;burst(e.x,e.y,c,6)}
+function castSpell(k){
+  const tx=P.tx,ty=P.ty,arc=P.arc-1;
+  if(k==='comet')FX.push({k:'fall',x:tx,y:ty,t:.55,m:.55,d:90+arc*10});
+  else if(k==='lance'){
+    const a=P.face,x0=P.x+Math.cos(a)*16,y0=P.y+Math.sin(a)*16;let L=0;
+    while(L<520&&!wallHit(x0+Math.cos(a)*L,y0+Math.sin(a)*L))L+=8;
+    const x1=x0+Math.cos(a)*L,y1=y0+Math.sin(a)*L;
+    for(const e of foes()){const t=Math.max(0,Math.min(L,(e.x-x0)*Math.cos(a)+(e.y-y0)*Math.sin(a)));
+      if(Math.hypot(e.x-(x0+Math.cos(a)*t),e.y-(y0+Math.sin(a)*t))<e.r+10){hitFoe(e,50+arc*6,'#dff6ff');e.frozen=e===boss?1:1.8;burst(e.x,e.y,'#bfefff',16)}}
+    FX.push({k:'lance',x0,y0,x1,y1,t:.4,m:.4});shake=6;
+    for(let i=0;i<L;i+=14)PART.push({x:x0+Math.cos(a)*i,y:y0+Math.sin(a)*i,vx:(Math.random()-.5)*60,vy:(Math.random()-.5)*60,l:.7,m:.7,c:'#bfefff',s:2.5})}
+  else if(k==='rift')FX.push({k:'rift',x:tx,y:ty,t:2.2,m:2.2,d:80+arc*8});
+}
+function updateFX(dt){
+  for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t-=dt;
+    if(f.k==='burn'){for(const e of foes())if(Math.hypot(e.x-f.x,e.y-f.y)<70+e.r){e.hp-=25*dt;e.flash=.05}
+      if(Math.random()<.6)PART.push({x:f.x+(Math.random()-.5)*120,y:f.y+(Math.random()-.5)*80,vx:0,vy:-40-Math.random()*40,l:.6,m:.6,c:'#ff8a30',s:2.5})}
+    else if(f.k==='rift'){for(const e of foes()){const d=Math.hypot(e.x-f.x,e.y-f.y);if(d<190&&d>4){const s=(e===boss?40:170)*dt;e.x+=(f.x-e.x)/d*s;e.y+=(f.y-e.y)/d*s;e.hp-=10*dt;
+        if(e===boss){e.x=Math.max(e.ax0,Math.min(e.ax1,e.x));e.y=Math.max(e.ay0,Math.min(e.ay1,e.y))}else if(e.s!=='stagger'){e.s='stagger';e.t=.2}}}
+      for(let n=0;n<2;n++){const a=Math.random()*6.28,r=150+Math.random()*40;PART.push({x:f.x+Math.cos(a)*r,y:f.y+Math.sin(a)*r,vx:-Math.cos(a)*r*1.4,vy:-Math.sin(a)*r*1.4,l:.6,m:.6,c:'#c070ff',s:2})}}
+    if(f.t>0)continue;
+    if(f.k==='fall'){for(const e of foes())if(Math.hypot(e.x-f.x,e.y-f.y)<90+e.r)hitFoe(e,f.d,'#ffb060');
+      burst(f.x,f.y,'#ff9a40',40);burst(f.x,f.y,'#fff0c0',16);shake=14;FX.push({k:'burn',x:f.x,y:f.y,t:3,m:3})}
+    else if(f.k==='rift'){for(const e of foes())if(Math.hypot(e.x-f.x,e.y-f.y)<110+e.r)hitFoe(e,f.d,'#e0b0ff');
+      burst(f.x,f.y,'#c070ff',45);burst(f.x,f.y,'#ffffff',15);shake=12}
+    FX.splice(i,1)}
+}
+function drawFX(){
+  const t=Date.now()/1000;g.globalCompositeOperation='lighter';
+  for(const f of FX){const p=f.t/f.m;
+    if(f.k==='fall'){g.strokeStyle='rgba(255,90,30,.7)';g.lineWidth=2;g.beginPath();g.arc(f.x,f.y,90,0,7);g.stroke();
+      g.fillStyle='rgba(255,90,30,'+(.25*(1-p))+')';g.beginPath();g.arc(f.x,f.y,90*(1-p),0,7);g.fill();
+      const cy=f.y-420*p,cx=f.x-160*p,gr=g.createRadialGradient(cx,cy,2,cx,cy,30);gr.addColorStop(0,'#fff6d0');gr.addColorStop(.35,'rgba(255,140,40,.9)');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.fillRect(cx-30,cy-30,60,60);
+      PART.push({x:cx,y:cy,vx:(Math.random()-.5)*40,vy:(Math.random()-.5)*40,l:.4,m:.4,c:'#ffa040',s:3})}
+    else if(f.k==='burn'){const gr=g.createRadialGradient(f.x,f.y,5,f.x,f.y,80);gr.addColorStop(0,'rgba(255,120,30,'+(.45*Math.min(1,f.t))+')');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.fillRect(f.x-80,f.y-80,160,160)}
+    else if(f.k==='lance'){g.lineCap='round';g.strokeStyle='rgba(120,200,255,'+p*.6+')';g.lineWidth=14*p+2;g.beginPath();g.moveTo(f.x0,f.y0);g.lineTo(f.x1,f.y1);g.stroke();
+      g.strokeStyle='rgba(240,252,255,'+p+')';g.lineWidth=4*p+1;g.beginPath();g.moveTo(f.x0,f.y0);g.lineTo(f.x1,f.y1);g.stroke()}
+    else if(f.k==='rift'){const r=34+Math.sin(t*12)*3;g.strokeStyle='rgba(192,112,255,.5)';g.lineWidth=2;
+      for(let i=0;i<3;i++){g.beginPath();g.arc(f.x,f.y,190*((t*1.5+i/3)%1),0,7);g.stroke()}
+      g.globalCompositeOperation='source-over';g.fillStyle='#05000a';g.beginPath();g.arc(f.x,f.y,r,0,7);g.fill();g.globalCompositeOperation='lighter';
+      g.strokeStyle='rgba(220,160,255,.9)';g.lineWidth=3;g.beginPath();g.arc(f.x,f.y,r,0,7);g.stroke()}}
+  for(const s of GROUND){const S=SPELLS[s.k],y=s.y+Math.sin(t*3)*3,gr=g.createRadialGradient(s.x,y,2,s.x,y,40);gr.addColorStop(0,'rgba('+S.rgb+',.8)');gr.addColorStop(1,'rgba('+S.rgb+',0)');g.fillStyle=gr;g.fillRect(s.x-40,y-40,80,80);
+    g.strokeStyle=S.c;g.lineWidth=2;g.beginPath();for(let i=0;i<5;i++){const a=t+i*2.513;g.lineTo(s.x+Math.cos(a)*14,y+Math.sin(a)*14)}g.closePath();g.stroke()}
+  g.globalCompositeOperation='source-over';
+  for(const s of GROUND)if(Math.hypot(P.x-s.x,P.y-s.y)<120){g.fillStyle=SPELLS[s.k].c;g.font='13px Georgia';g.textAlign='center';g.fillText(SPELLS[s.k].name,s.x,s.y-26);g.textAlign='left'}
+}
+function drawFrozen(e,r){g.fillStyle='rgba(170,225,255,.35)';g.strokeStyle='rgba(220,245,255,.8)';g.lineWidth=1.5;g.beginPath();for(let i=0;i<6;i++){const a=i*1.047;g.lineTo(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r)}g.closePath();g.fill();g.stroke()}
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(P.dead>0)return;
   if(k==='l'){if(P.menu)P.menu=false;else if(BF.some(b=>Math.hypot(P.x-b.x,P.y-b.y)<40))P.menu=true;else say('Ascend at a magical pillar (L)',1.5)}
   else if(k==='escape')P.menu=false;
   else if(P.menu&&k.length===1&&'12345'.includes(k))levelUp(+k-1);
-  else if(!P.menu){if(k==='q')P.wantBolt=true;if(k==='f')P.wantMend=true}
+  else if(!P.menu){if(k==='q')P.wantBolt=true;if(k==='f')P.wantMend=true;if(k==='g')P.wantSpell=true}
 });
 function lvl(){return P.vit+P.str+P.faith+P.arc+P.end-4}
 function lvlCost(){return Math.round(60+(lvl()-1)*35)}
@@ -160,7 +215,7 @@ function drawBonfires(){
     g.strokeStyle='#8a7a60';g.lineWidth=3;g.beginPath();g.moveTo(b.x-12,b.y+8);g.lineTo(b.x+12,b.y+8);g.stroke();
     if(!P.dead&&Math.hypot(P.x-b.x,P.y-b.y)<34){g.fillStyle='#e8c070';g.font='13px Georgia';g.fillText('R: rest',b.x-20,b.y-34)}}
 }
-const P={x:90,y:320,hp:100,maxhp:100,st:100,maxst:100,flasks:3,souls:0,vit:1,str:1,faith:1,arc:1,end:1,mp:40,maxmp:40,menu:false,wantBolt:false,wantMend:false,cast:0,castType:'',face:0,roll:0,rollDir:[1,0],atk:0,hit:false,block:false,dead:0,wantRoll:false,wantHeal:false,wantAtk:false,heal:0,recov:0};
+const P={x:90,y:320,hp:100,maxhp:100,st:100,maxst:100,flasks:3,souls:0,vit:1,str:1,faith:1,arc:1,end:1,mp:40,maxmp:40,menu:false,spell:null,wantSpell:false,tx:0,ty:0,wantBolt:false,wantMend:false,cast:0,castType:'',face:0,roll:0,rollDir:[1,0],atk:0,hit:false,block:false,dead:0,wantRoll:false,wantHeal:false,wantAtk:false,heal:0,recov:0};
 let drop=null,enemies=[],boss=null,msg='',msgT=0,shake=0;
 function say(t,d=2.5){msg=t;msgT=d}
 function spawn(){gateClosed=false;
@@ -182,7 +237,7 @@ function die(){
   P.dead=3;drop={x:P.x,y:inVoid(P.x,P.y)?Math.max(280,Math.min(380,P.y)):P.y,souls:P.souls};P.souls=0;say('YOU DIED',3);
 }
 function rest(){
-  P.hp=P.maxhp;P.st=P.maxst;P.flasks=3;P.mp=P.maxmp;P.x=lastBF.x+30;P.y=lastBF.y+30;spawn();
+  P.hp=P.maxhp;P.st=P.maxst;P.flasks=3;P.mp=P.maxmp;P.x=lastBF.x+30;P.y=lastBF.y+30;FX.length=0;spawn();
 }
 
 function update(dt){
@@ -220,7 +275,7 @@ function update(dt){
         if(d<62+e.r){
           const a=Math.atan2(e.y-P.y,e.x-P.x);
           const df=Math.abs(((a-P.face+Math.PI*3)%(Math.PI*2))-Math.PI);
-          if(df<1.0){e.hp-=22+(P.str-1)*3;burst(e.x,e.y,'#ffd0a0',8);e.flash=0.1;e.x+=Math.cos(a)*(e===boss?3:14);e.y+=Math.sin(a)*(e===boss?3:14);if(e!==boss){e.s='stagger';e.t=0.4}}
+          if(df<1.0){let dm=22+(P.str-1)*3;if(e.frozen>0){dm*=2;e.frozen=0;burst(e.x,e.y,'#dff6ff',26);shake=6}e.hp-=dm;burst(e.x,e.y,'#ffd0a0',8);e.flash=0.1;e.x+=Math.cos(a)*(e===boss?3:14);e.y+=Math.sin(a)*(e===boss?3:14);if(e!==boss){e.s='stagger';e.t=0.4}}
         }
       }
     }
@@ -229,11 +284,16 @@ function update(dt){
   if(P.cast>0){P.cast-=dt;if(P.cast<=0){
     if(P.castType==='bolt'){const a=P.face;BOLTS.push({x:P.x+Math.cos(a)*18,y:P.y+Math.sin(a)*18,vx:Math.cos(a)*540,vy:Math.sin(a)*540,life:1.2,d:26+(P.arc-1)*5});shake=2}
     else if(P.castType==='mend'){P.hp=Math.min(P.maxhp,P.hp+30+(P.faith-1)*5);burst(P.x,P.y,'#ffe27a',22)}
+    else if(SPELLS[P.castType])castSpell(P.castType);
     P.castType=''}}
   const free=P.atk<=0&&P.roll<=0&&P.heal<=0&&P.cast<=0&&P.recov<=0;
   if(P.wantBolt&&free&&P.mp>=15){P.mp-=15;P.cast=0.28;P.castType='bolt';P.face=Math.atan2(my+cam.y-P.y,mx+cam.x-P.x)}
   if(P.wantMend&&free&&P.mp>=30&&P.hp<P.maxhp){P.mp-=30;P.cast=0.7;P.castType='mend'}
-  P.wantBolt=false;P.wantMend=false;
+  if(P.wantSpell){const S=SPELLS[P.spell];if(!S)say('No spell held',1);else if(P.mp<S.mp)say('Not enough mana',1);else if(free){
+    P.mp-=S.mp;P.cast=S.cast;P.castType=P.spell;P.spell=null;P.face=Math.atan2(my+cam.y-P.y,mx+cam.x-P.x);
+    const tx=mx+cam.x,ty=my+cam.y,d=Math.hypot(tx-P.x,ty-P.y),k=Math.min(1,340/Math.max(d,1));P.tx=P.x+(tx-P.x)*k;P.ty=P.y+(ty-P.y)*k}}
+  P.wantBolt=false;P.wantMend=false;P.wantSpell=false;
+  updateFX(dt);
   for(let i=EPROJ.length-1;i>=0;i--){const q=EPROJ[i];q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt;if(P.dead<=0&&Math.hypot(P.x-q.x,P.y-q.y)<14){hurt(q.d||16,q.x-q.vx*.05,q.y-q.vy*.05);q.l=0}if(q.l<=0||wallHit(q.x,q.y))EPROJ.splice(i,1)}
   for(let i=BOLTS.length-1;i>=0;i--){const b=BOLTS[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
     PART.push({x:b.x,y:b.y,vx:(Math.random()-.5)*30,vy:(Math.random()-.5)*30,l:.4,m:.4,c:'#7ad0ff',s:3});
@@ -259,6 +319,8 @@ function update(dt){
   if(Math.hypot(P.x-BONFIRE.x,P.y-BONFIRE.y)<40&&K['e']&&P.flasks<3&&false){}
   for(const bf of BF){if(Math.hypot(P.x-bf.x,P.y-bf.y)<34&&K['r']){K['r']=false;lastBF=bf;rest();say('Pillar attuned')}}
   // drop
+  for(let i=GROUND.length-1;i>=0;i--){const s=GROUND[i],d=Math.hypot(P.x-s.x,P.y-s.y);if(s.wait){if(d>40)s.wait=false;continue}
+    if(d<24){GROUND.splice(i,1);if(P.spell)GROUND.push({x:P.x,y:P.y,k:P.spell,wait:true});P.spell=s.k;say(SPELLS[s.k].name+' acquired  [G]',2);burst(P.x,P.y,SPELLS[s.k].c,24);break}}
   if(drop&&Math.hypot(P.x-drop.x,P.y-drop.y)<24){P.souls+=drop.souls;say('Souls recovered',1.5);drop=null}
   // enemies
   for(let i=enemies.length-1;i>=0;i--){
@@ -267,6 +329,7 @@ function update(dt){
     if(e.hp<=0){P.souls+=e.souls;burst(e.x,e.y,'#f0d27a',18);enemies.splice(i,1);continue}
     const d=Math.hypot(P.x-e.x,P.y-e.y),a=Math.atan2(P.y-e.y,P.x-e.x);
     e.t-=dt;e.cd=(e.cd||0)-dt;wallPush(e,e.r);if(inVoid(e.x,e.y)){enemies.splice(i,1);continue}
+    if(e.frozen>0){e.frozen-=dt;continue}
     if(e.s==='idle'){if(d<220)e.s='chase'}
     else if(e.s==='chase'){
       e.x+=Math.cos(a)*ETYPES[e.k].sp*dt;e.y+=Math.sin(a)*ETYPES[e.k].sp*dt;
@@ -282,7 +345,8 @@ function update(dt){
   // boss
   if(boss&&boss.alive){
     const b=boss;if(b.flash>0)b.flash-=dt;
-    if(b.hp<=0){b.alive=false;gateClosed=false;bossDone[BOSSDEFS.findIndex(d=>d.name===b.name)]=true;burst(b.x,b.y,'#ffffff',40);if(!bossDone.every(Boolean))mkBoss(nextBoss());P.souls+=b.souls;say('GREAT FOE FELLED',4);}
+    if(b.hp<=0){b.alive=false;gateClosed=false;bossDone[BOSSDEFS.findIndex(d=>d.name===b.name)]=true;burst(b.x,b.y,'#ffffff',40);if(!bossDone.every(Boolean))mkBoss(nextBoss());P.souls+=b.souls;GROUND.push({x:b.x,y:b.y,k:['comet','lance','rift'][b.kind]});say('GREAT FOE FELLED',4);}
+    else if(b.frozen>0)b.frozen-=dt;
     else{
       const d=Math.hypot(P.x-b.x,P.y-b.y),a=Math.atan2(P.y-b.y,P.x-b.x);
       b.t-=dt;
@@ -373,12 +437,13 @@ function draw(){
   drawPillars();
   
   
+  drawFX();
   // drop
   if(drop){g.fillStyle='#f0d27a';g.beginPath();g.arc(drop.x,drop.y,7+Math.sin(Date.now()/200)*2,0,7);g.fill()}
   // enemies
   for(const e of enemies){
     if(e.s==='wind'){g.strokeStyle='#ff4040';g.lineWidth=2;g.beginPath();g.moveTo(e.x,e.y);g.lineTo(e.x+e.fx*50,e.y+e.fy*50);g.stroke()}
-    drawHollow(e);
+    drawHollow(e);if(e.frozen>0)drawFrozen(e,e.r*(ETYPES[e.k].sc||1)+6);
     g.fillStyle='#400';g.fillRect(e.x-e.r-4,e.y-e.r-10,e.r*2+8,3);g.fillStyle='#c33';g.fillRect(e.x-e.r-4,e.y-e.r-10,(e.r*2+8)*Math.max(0,e.hp/e.maxhp),3);
   }
   // boss
@@ -389,7 +454,7 @@ function draw(){
       if(b.atk==='slam'){g.beginPath();g.arc(b.tx,b.ty,80,0,7);g.fill();g.stroke()}
       else{g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.tx,b.ty);g.stroke()}
     }
-    drawBoss(b);
+    drawBoss(b);if(b.frozen>0)drawFrozen(b,b.r*b.sc+10);
     // boss bar
     if(b.s!=='idle'){
       g.save();g.translate(cam.x,cam.y);
@@ -412,7 +477,7 @@ function draw(){
     let sa=P.face;if(P.atk>0){sa=P.face+(P.atk/0.4-0.5)*2.2}
     g.beginPath();g.moveTo(P.x+Math.cos(sa)*8,P.y+Math.sin(sa)*8);g.lineTo(P.x+Math.cos(sa)*(P.atk>0?58:34),P.y+Math.sin(sa)*(P.atk>0?58:34));g.stroke();
     if(P.atk>0.04&&P.atk<0.32){const k=1-(P.atk-.04)/.28;g.save();g.shadowBlur=14;g.shadowColor='#ffd9a0';g.strokeStyle='rgba(255,235,200,'+(1-k*.7)+')';g.lineWidth=5;g.beginPath();g.arc(P.x,P.y,52,P.face+1.1-2.2*k,P.face+1.1);g.stroke();g.restore()}
-    if(P.cast>0){g.save();g.globalCompositeOperation='lighter';g.strokeStyle=P.castType==='mend'?'rgba(255,230,120,.8)':'rgba(110,190,255,.8)';g.lineWidth=3;g.beginPath();g.arc(P.x,P.y,18+Math.sin(Date.now()/40)*3,0,7);g.stroke();g.restore()}
+    if(P.cast>0){g.save();g.globalCompositeOperation='lighter';g.strokeStyle=SPELLS[P.castType]?SPELLS[P.castType].c:P.castType==='mend'?'rgba(255,230,120,.8)':'rgba(110,190,255,.8)';g.lineWidth=3;g.beginPath();g.arc(P.x,P.y,18+Math.sin(Date.now()/40)*3,0,7);g.stroke();g.restore()}
     if(P.block){g.strokeStyle='#6fa0e0';g.lineWidth=5;g.beginPath();g.arc(P.x,P.y,20,P.face-1,P.face+1);g.stroke()}
   }
   g.restore();
@@ -425,6 +490,7 @@ function draw(){
   bar(18,54,P.maxmp*2.2,9,P.mp/P.maxmp,['#6ac0ff','#1f4a9a']);
   g.fillStyle='#d8d0c0';g.font='14px Georgia';
   g.fillText('Lv '+lvl()+'   Flasks: '+P.flasks+'   [Q] Soul Bolt   [F] Mend',18,86);
+  {const S=SPELLS[P.spell];g.fillStyle=S?S.c:'#6a6256';g.fillText(S?'[G] '+S.name+' ('+S.mp+' mana, single use)':'[G] no spell, defeat a boss',18,106)}
   g.textAlign='right';g.fillStyle='#f0d27a';g.font='22px Georgia';g.fillText(P.souls+' ✦',W-16,32);g.fillStyle='#d8d0c0';g.font='14px Georgia';g.textAlign='left';
   if(P.menu)drawMenu();
   if(msgT>0){
