@@ -13,11 +13,15 @@ html,body{margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,'Tim
 body{display:flex;flex-direction:column;align-items:center;padding:12px}
 #wrap{position:relative;width:100%;max-width:800px;aspect-ratio:8/5;background:#050404;border:1px solid #555}
 #wrap canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#wrap:fullscreen{border:0}
+#wrap:fullscreen canvas{inset:auto;left:50%;top:50%;width:min(100vw,160vh);height:min(62.5vw,100vh);transform:translate(-50%,-50%)}
+#fs{position:absolute;top:8px;right:8px;z-index:2;width:32px;height:32px;padding:0;border:1px solid #6a5f50;border-radius:4px;background:rgba(10,9,8,.6);color:#d8d0c0;font-size:18px;line-height:1;cursor:pointer;opacity:.7}
+#fs:hover{opacity:1}
 .help{max-width:800px;font-size:14px;margin-top:8px;background:var(--card);padding:8px 12px;border-radius:6px;line-height:1.5}
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="gl"></canvas><canvas id="c" width="800" height="500"></canvas></div>
+<div id="wrap"><canvas id="gl"></canvas><canvas id="c" width="800" height="500"></canvas><button id="fs" tabindex="-1" title="Full screen" aria-label="Full screen">⛶</button></div>
 <div class="help"><b>WASD</b> move · <b>Space</b> roll · <b>Click / J</b> attack · <b>Shift / right-click</b> block · <b>E</b> flask · <b>Q</b> Soul Bolt · <b>F</b> Mend · <b>L</b> at a pillar to level up · <b>R</b> to attune a pillar. Every boss you fell teaches you a spell: <b>Z</b> Meteor, <b>X</b> Frost Nova, <b>C</b> Void Rift. Spells cost mana, have cooldowns, fill the screen, and hit with impact frames. Die and you drop your souls where you fell. Fight through the courtyard, crypt, Ashen Bridge and Frostbound Cloister and defeat the Cinder Knight, Frost Wraith Queen and Void Sovereign. Hollows shamble, imps swarm, hounds lunge, sentinels guard, brutes crush and mages bombard from range.</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
@@ -30,6 +34,10 @@ cv.addEventListener('mousemove',e=>{const r=cv.getBoundingClientRect();mx=(e.cli
 cv.addEventListener('mousedown',e=>{if(e.button===2)mright=true;else{mdown=true;P.wantAtk=true}});
 addEventListener('mouseup',e=>{if(e.button===2)mright=false;else mdown=false});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+const wrapEl=document.getElementById('wrap'),fsBtn=document.getElementById('fs');
+if(!document.fullscreenEnabled)fsBtn.hidden=true;
+fsBtn.addEventListener('click',()=>{fsBtn.blur();document.fullscreenElement?document.exitFullscreen():wrapEl.requestFullscreen()});
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;fsBtn.textContent=on?'✕':'⛶';fsBtn.title=fsBtn.ariaLabel=on?'Exit full screen':'Full screen'});
 
 const WW=4900,WH=640;let aimX=0,aimY=0;
 const BF=[{x:60,y:320},{x:870,y:330},{x:2240,y:320},{x:2770,y:320},{x:3610,y:320},{x:4370,y:320}];
