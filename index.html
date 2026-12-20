@@ -18,7 +18,7 @@ body{display:flex;flex-direction:column;align-items:center;padding:12px}
 </head>
 <body>
 <div id="wrap"><canvas id="gl"></canvas><canvas id="c" width="800" height="500"></canvas></div>
-<div class="help"><b>WASD</b> move · <b>Space</b> roll · <b>Click / J</b> attack · <b>Shift / right-click</b> block · <b>E</b> flask · <b>Q</b> Soul Bolt · <b>F</b> Mend · <b>L</b> at a pillar to level up · <b>R</b> to attune a pillar. Every boss you fell teaches you a spell: <b>Z</b> Meteor, <b>X</b> Frost Nova, <b>C</b> Void Rift. Spells cost mana, have cooldowns, fill the screen, and hit with impact frames. Die and you drop your souls where you fell. Fight through the courtyard, crypt, Ashen Bridge and Frostbound Cloister and defeat the Cinder Knight, Frost Wraith Queen and Void Sovereign. Hollows shamble, imps swarm, brutes crush and mages bombard from range.</div>
+<div class="help"><b>WASD</b> move · <b>Space</b> roll · <b>Click / J</b> attack · <b>Shift / right-click</b> block · <b>E</b> flask · <b>Q</b> Soul Bolt · <b>F</b> Mend · <b>L</b> at a pillar to level up · <b>R</b> to attune a pillar. Every boss you fell teaches you a spell: <b>Z</b> Meteor, <b>X</b> Frost Nova, <b>C</b> Void Rift. Spells cost mana, have cooldowns, fill the screen, and hit with impact frames. Die and you drop your souls where you fell. Fight through the courtyard, crypt, Ashen Bridge and Frostbound Cloister and defeat the Cinder Knight, Frost Wraith Queen and Void Sovereign. Hollows shamble, imps swarm, hounds lunge, sentinels guard, brutes crush and mages bombard from range.</div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 const cv=document.getElementById('c'),g=cv.getContext('2d');
@@ -67,26 +67,46 @@ function drawMenu(){
   g.textAlign='center';g.fillStyle='#b8b09c';g.font='14px Georgia';g.fillText('HP '+P.maxhp+'   Mana '+P.maxmp+'   Melee '+(22+(P.str-1)*3)+'   Bolt '+(26+(P.arc-1)*5)+'   Mend +'+(30+(P.faith-1)*5),400,402);
   g.fillStyle='#9a9280';g.font='13px Georgia';g.fillText('Press 1-5 to spend souls  ·  L or Esc to close',400,424);g.textAlign='left';
 }
-let lastBF=BF[0],gateClosed=false,curZone=-1;
+let lastBF=BF[0],gateClosed=false,curZone=-1,level=0,portal=null;
 const ZN=['The Ruined Courtyard','The Sunken Crypt','The Ashen Bridge','The Cinder Hall','The Frostbound Cloister','The Frozen Throne','Hall of the Void'];
 const GATES=[{x:2330,y:150,w:20,h:340},{x:3770,y:100,w:20,h:440},{x:4420,y:100,w:20,h:440}];
 let GATE=GATES[0];
 const bossDone=[false,false,false],EPROJ=[];
-const ETYPES={hollow:{hp:40,r:12,sp:85,dmg:18,souls:50,wind:.6,sc:1},imp:{hp:18,r:9,sp:140,dmg:9,souls:20,wind:.35,sc:.7,fx:'hue-rotate(70deg) saturate(1.4)'},brute:{hp:110,r:19,sp:58,dmg:32,souls:160,wind:.95,sc:1.55,fx:'sepia(.7) saturate(2) hue-rotate(-25deg)'},mage:{hp:30,r:11,sp:70,dmg:14,souls:90,wind:.6,sc:1,ranged:1,fx:'hue-rotate(235deg) brightness(1.25)'}};
+const ETYPES={hollow:{hp:40,r:12,sp:85,dmg:18,souls:50,wind:.6,sc:1},imp:{hp:18,r:9,sp:140,dmg:9,souls:20,wind:.35,sc:.7,fx:'hue-rotate(70deg) saturate(1.4)'},brute:{hp:110,r:19,sp:58,dmg:32,souls:160,wind:.95,sc:1.55,fx:'sepia(.7) saturate(2) hue-rotate(-25deg)'},mage:{hp:30,r:11,sp:70,dmg:14,souls:90,wind:.6,sc:1,ranged:1,fx:'hue-rotate(235deg) brightness(1.25)'},hound:{hp:28,r:10,sp:175,dmg:14,souls:35,wind:.25,sc:.85,fx:'saturate(.6) brightness(.9)'},sentinel:{hp:80,r:14,sp:62,dmg:26,souls:120,wind:.8,sc:1.25,fx:'hue-rotate(190deg) saturate(.45) brightness(.95)'}};
 const BOSSDEFS=[
- {name:'The Cinder Knight',kind:0,x:2540,y:320,hp:300,r:28,souls:600,sc:1,trig:2340,ax0:2380,ax1:2670,ay0:190,ay1:450,gate:GATES[0],fx:''},
- {name:'Frost Wraith Queen',kind:1,x:4050,y:320,hp:520,r:31,souls:1400,sc:1.1,trig:3790,ax0:3830,ax1:4280,ay0:140,ay1:500,gate:GATES[1],fx:'hue-rotate(185deg) saturate(1.2)'},
- {name:'The Void Sovereign',kind:2,x:4700,y:320,hp:900,r:38,souls:3000,sc:1.35,trig:4450,ax0:4470,ax1:4860,ay0:140,ay1:500,gate:GATES[2],fx:'hue-rotate(265deg) brightness(.95)'}];
-function nextBoss(){const i=bossDone.indexOf(false);return i<0?BOSSDEFS.length-1:i}
+ {name:'The Cinder Knight',kind:0,x:2540,y:320,hp:340,r:28,souls:600,sc:1,trig:2340,ax0:2380,ax1:2670,ay0:190,ay1:450,gate:GATES[0],fx:'',arena:{x0:2330,x1:2700,y0:150,y1:490},portal:{x:2590,y:320,toLevel:1,toX:2845,toY:320}},
+ {name:'Frost Wraith Queen',kind:1,x:4050,y:320,hp:560,r:31,souls:1400,sc:1.1,trig:3790,ax0:3830,ax1:4280,ay0:140,ay1:500,gate:GATES[1],fx:'hue-rotate(185deg) saturate(1.2)',arena:{x0:3770,x1:4330,y0:100,y1:540},portal:{x:4210,y:320,toLevel:2,toX:4445,toY:320}},
+ {name:'The Void Sovereign',kind:2,x:4700,y:320,hp:950,r:38,souls:3000,sc:1.35,trig:4450,ax0:4470,ax1:4860,ay0:140,ay1:500,gate:GATES[2],fx:'hue-rotate(265deg) brightness(.95)',arena:{x0:4420,x1:4900,y0:100,y1:540},portal:{x:4820,y:320,toLevel:2,toX:4445,toY:320,final:true}}];
+const LEVELS=[
+ {name:'Level I - Cinder Gate',boss:0,start:{x:90,y:320},pillar:BF[0],msg:'Level I: Cross the ruins and fell the Cinder Knight'},
+ {name:'Level II - Frostbound Throne',boss:1,start:{x:2845,y:320},pillar:BF[3],msg:'Level II: Brave the frost and slay the Wraith Queen'},
+ {name:'Level III - Hall of the Void',boss:2,start:{x:4445,y:320},pillar:BF[5],msg:'Level III: Enter the void and end the Sovereign'}
+];
+function levelForBoss(kind){return LEVELS.findIndex(l=>l.boss===kind)}
+function curBossDef(){return BOSSDEFS[LEVELS[level].boss]}
+function inBossArena(x,y){return BOSSDEFS.some(d=>x>d.arena.x0&&x<d.arena.x1&&y>d.arena.y0&&y<d.arena.y1)}
 function mkBoss(i){const d=BOSSDEFS[i];GATE=d.gate;boss={name:d.name,kind:d.kind,fx:d.fx,sc:d.sc,trig:d.trig,ax0:d.ax0,ax1:d.ax1,ay0:d.ay0,ay1:d.ay1,x:d.x,y:d.y,hp:d.hp,maxhp:d.hp,s:'idle',t:0,r:d.r,hitDone:false,atk:'',tx:0,ty:0,alive:true,souls:d.souls,vx:0,vy:0}}
+function openPortalFor(kind){const d=BOSSDEFS[kind]; if(!d.portal) return; portal={kind,x:d.portal.x,y:d.portal.y,toLevel:d.portal.toLevel,toX:d.portal.toX,toY:d.portal.toY,final:!!d.portal.final,c:SPELLS[kind].c}; }
+function syncPortal(){ portal=null; const d=curBossDef(); if(bossDone[d.kind]) openPortalFor(d.kind); }
 function fireBoss(b){const a=Math.atan2(P.y-b.y,P.x-b.x),c=['#ff7a30','#7ad8ff','#c070ff'][b.kind];
   if(b.atk==='volley'){for(let i=-2;i<=2;i++)EPROJ.push({x:b.x,y:b.y,vx:Math.cos(a+i*.22)*250,vy:Math.sin(a+i*.22)*250,l:3,c,d:20})}
   else{for(let i=0;i<14;i++){const q=i*Math.PI/7+Math.random()*.2;EPROJ.push({x:b.x,y:b.y,vx:Math.cos(q)*210,vy:Math.sin(q)*210,l:3.2,c,d:22})}}shake=4}
 function tcol(x){return x<2700?'255,150,50':x<4330?'110,200,255':'190,110,255'}
 const WALLS=[{x:0,y:0,w:800,h:60},{x:0,y:580,w:800,h:60},{x:236,y:190,w:34,h:34},{x:236,y:430,w:34,h:34},{x:436,y:190,w:34,h:34},{x:436,y:430,w:34,h:34},{x:620,y:310,w:34,h:34},{x:790,y:60,w:30,h:140},{x:790,y:440,w:30,h:140},{x:800,y:0,w:840,h:120},{x:800,y:520,w:840,h:120},{x:1000,y:120,w:26,h:210},{x:1200,y:310,w:26,h:210},{x:1400,y:120,w:26,h:210},{x:1620,y:120,w:26,h:130},{x:1620,y:410,w:26,h:110},{x:2200,y:0,w:500,h:150},{x:2200,y:490,w:500,h:150},{x:2680,y:150,w:26,h:120},{x:2680,y:370,w:26,h:120},{x:2700,y:0,w:100,h:270},{x:2700,y:370,w:100,h:270},{x:2800,y:0,w:900,h:100},{x:2800,y:540,w:900,h:100},{x:2960,y:200,w:36,h:36},{x:2960,y:404,w:36,h:36},{x:3140,y:302,w:36,h:36},{x:3320,y:200,w:36,h:36},{x:3320,y:404,w:36,h:36},{x:3500,y:302,w:36,h:36},{x:3700,y:100,w:26,h:170},{x:3700,y:370,w:26,h:170},{x:3700,y:0,w:630,h:100},{x:3700,y:540,w:630,h:100},{x:4330,y:0,w:570,h:100},{x:4330,y:540,w:570,h:100},{x:4300,y:100,w:26,h:170},{x:4300,y:370,w:26,h:170},{x:2440,y:170,w:34,h:34},{x:2440,y:436,w:34,h:34},{x:2620,y:170,w:34,h:34},{x:2620,y:436,w:34,h:34},{x:3880,y:140,w:34,h:34},{x:3880,y:466,w:34,h:34},{x:4200,y:140,w:34,h:34},{x:4200,y:466,w:34,h:34},{x:4520,y:140,w:34,h:34},{x:4520,y:466,w:34,h:34},{x:4780,y:140,w:34,h:34},{x:4780,y:466,w:34,h:34}];
-const ENEMY_SPAWNS=[{x:300,y:300},{x:520,y:150,k:'imp'},{x:540,y:480,k:'imp'},{x:200,y:150,k:'imp'},{x:930,y:400},{x:1110,y:420,k:'brute'},{x:1300,y:200,k:'mage'},{x:1500,y:400},{x:1800,y:330,k:'imp'},{x:1950,y:325,k:'mage'},{x:2080,y:335},{x:2900,y:250},{x:2900,y:400,k:'imp'},{x:3050,y:320,k:'brute'},{x:3200,y:200,k:'mage'},{x:3220,y:440,k:'mage'},{x:3400,y:330,k:'brute'},{x:3500,y:200,k:'imp'},{x:3550,y:450},{x:3470,y:330,k:'imp'}];
+const ENEMY_SPAWNS=[
+  // Level 1 (Cinder Knight): courtyard + crypt + bridge approach. No enemies inside boss arenas.
+  {x:320,y:220},{x:520,y:150,k:'hound'},{x:560,y:470,k:'imp'},{x:700,y:320,k:'imp'},
+  {x:1040,y:430,k:'hound'},{x:1120,y:220,k:'brute'},{x:1300,y:420,k:'mage'},{x:1500,y:220,k:'sentinel'},{x:1760,y:430,k:'hound'},{x:1960,y:240,k:'mage'},{x:2040,y:430,k:'imp'},
+  {x:2060,y:240,k:'sentinel'},{x:2140,y:320,k:'brute'},{x:2260,y:430,k:'hound'}, // approach before Cinder gate (gate at 2330)
+  // Level 2 (Frost Wraith Queen): frostbound cloister approach only.
+  {x:2960,y:220,k:'imp'},{x:2980,y:430,k:'hound'},{x:3080,y:320,k:'brute'},{x:3220,y:200,k:'mage'},{x:3220,y:440,k:'mage'},{x:3400,y:260,k:'hound'},{x:3480,y:430,k:'sentinel'},
+  {x:3620,y:260,k:'mage'},{x:3620,y:390,k:'hound'},
+  // Level 3 (Void Sovereign): no mobs in void hall; final arena is boss-only.
+];
 const TORCH=[[200,70],[600,70],[200,570],[600,570],[840,125],[1240,125],[1040,515],[1440,515],[2230,155],[2230,485],[2420,155],[2420,485],[2640,155],[2640,485]];
 function inVoid(x,y){return x>1646&&x<2200&&(y<250||y>410)}
+function nearPillar(x,y,r=130){return BF.some(b=>Math.hypot(x-b.x,y-b.y)<r)}
+function playerSafe(){return P.dead>0||nearPillar(P.x,P.y,95)}
 function wallPush(o,r){
   const ws=gateClosed?[...WALLS,GATE]:WALLS;
   for(const w of ws){
@@ -109,8 +129,9 @@ const P={x:90,y:320,hp:100,maxhp:100,st:100,maxst:100,flasks:3,souls:0,vit:1,str
 let drop=null,enemies=[],boss=null,msg='',msgT=0,shake=0;
 function say(t,d=2.5){msg=t;msgT=d}
 function spawn(){gateClosed=false;
-  enemies=ENEMY_SPAWNS.map(p=>(()=>{const T=ETYPES[p.k||'hollow'];return{...p,k:p.k||'hollow',hp:T.hp,maxhp:T.hp,s:'idle',t:0,r:T.r,hitDone:false,fx:0,fy:0,souls:T.souls}})());
-  mkBoss(nextBoss());if(bossDone.every(Boolean))boss.alive=false;
+  enemies=ENEMY_SPAWNS.filter(p=>!inBossArena(p.x,p.y)).map(p=>(()=>{const T=ETYPES[p.k||'hollow'];return{...p,k:p.k||'hollow',hp:T.hp,maxhp:T.hp,s:'idle',t:0,r:T.r,hitDone:false,fx:0,fy:0,souls:T.souls}})());
+  mkBoss(LEVELS[level].boss); if(bossDone[curBossDef().kind]) boss.alive=false;
+  syncPortal();
 }
 spawn();
 
@@ -127,7 +148,11 @@ function die(){
   P.dead=3;drop={x:P.x,y:inVoid(P.x,P.y)?Math.max(280,Math.min(380,P.y)):P.y,souls:P.souls};P.souls=0;say('YOU DIED',3);
 }
 function rest(){
-  P.hp=P.maxhp;P.st=P.maxst;P.flasks=3;P.mp=P.maxmp;P.x=lastBF.x+30;P.y=lastBF.y+30;spawn();
+  P.hp=P.maxhp;P.st=P.maxst;P.flasks=3;P.mp=P.maxmp;
+  // rest at pillar but keep progression: pillar determines current level
+  const li=BF.findIndex(b=>b===lastBF);
+  if(li<=2) level=0; else if(li<=4) level=Math.max(level,1); else level=Math.max(level,2);
+  P.x=lastBF.x+30;P.y=lastBF.y+30;spawn(); say('Rested. '+LEVELS[level].name,1.8);
 }
 
 function update(dt){
@@ -206,7 +231,8 @@ function update(dt){
   if(P.roll<=0||true){P.x+=dx*sp*dt;P.y+=dy*sp*dt}
   P.x=Math.max(14,Math.min(WW-14,P.x));P.y=Math.max(14,Math.min(WH-14,P.y));wallPush(P,13);
   if(inVoid(P.x,P.y)&&P.roll<=0){die();return}
-  if(boss&&boss.alive&&P.x>boss.trig+30&&!gateClosed)gateClosed=true;
+  // lock gate only for the active level boss
+  if(boss&&boss.alive && level===levelForBoss(boss.kind) && P.x>boss.trig+30 && !gateClosed) gateClosed=true;
   const zn=P.x<800?0:P.x<1640?1:P.x<2300?2:P.x<2700?3:P.x<3700?4:P.x<4330?5:6;if(zn!==curZone){curZone=zn;say(ZN[zn],3)}
   // stamina
   if(P.roll<=0&&P.atk<=0&&P.recov<=0&&!P.block)P.st=Math.min(P.maxst,P.st+35*dt);
@@ -214,22 +240,33 @@ function update(dt){
   P.mp=Math.min(P.maxmp,P.mp+3*dt);
   // bonfire
   if(Math.hypot(P.x-BONFIRE.x,P.y-BONFIRE.y)<40&&K['e']&&P.flasks<3&&false){}
-  for(const bf of BF){if(Math.hypot(P.x-bf.x,P.y-bf.y)<34&&K['r']){K['r']=false;lastBF=bf;rest();say('Pillar attuned')}}
+  for(const bf of BF){if(Math.hypot(P.x-bf.x,P.y-bf.y)<34&&K['r']){K['r']=false;lastBF=bf;rest();}}
+  // portal (appears after boss defeat)
+  if(portal && Math.hypot(P.x-portal.x,P.y-portal.y)<42){
+    if(portal.final){ say('The Void is silent. You have conquered all bosses.',2.5); }
+    else { level=portal.toLevel; const L=LEVELS[level]; lastBF=L.pillar; P.x=L.start.x; P.y=L.start.y; gateClosed=false; spawn(); burst(P.x,P.y,'#9fd8ff',28); say(L.msg,3.2); }
+  }
   // drop
   if(drop&&Math.hypot(P.x-drop.x,P.y-drop.y)<24){P.souls+=drop.souls;say('Souls recovered',1.5);drop=null}
   // enemies
+  const safe=playerSafe();
   for(let i=enemies.length-1;i>=0;i--){
     const e=enemies[i];
     if(e.flash>0)e.flash-=dt;
     if(e.hp<=0){P.souls+=e.souls;burst(e.x,e.y,'#f0d27a',18);enemies.splice(i,1);continue}
     const d=Math.hypot(P.x-e.x,P.y-e.y),a=Math.atan2(P.y-e.y,P.x-e.x);
     e.t-=dt;e.cd=(e.cd||0)-dt;wallPush(e,e.r);if(inVoid(e.x,e.y)){enemies.splice(i,1);continue}
+    // keep enemies away from resting pillars
+    const pb=BF.find(b=>Math.hypot(e.x-b.x,e.y-b.y)<120);
+    if(pb){const pa=Math.atan2(e.y-pb.y,e.x-pb.x); e.x=pb.x+Math.cos(pa)*122; e.y=pb.y+Math.sin(pa)*122; if(e.s==='chase'||e.s==='wind'||e.s==='strike'){e.s='idle';e.t=0.3} }
     if(e.frozen>0){e.frozen-=dt;if(e.frozen>0)continue}
-    if(e.s==='idle'){if(d<220)e.s='chase'}
+    if(safe){ if(e.s!=='stagger'&&e.s!=='rec') e.s='idle'; continue; }
+    if(e.s==='idle'){if(d<220&&!nearPillar(P.x,P.y,95))e.s='chase'}
     else if(e.s==='chase'){
       e.x+=Math.cos(a)*ETYPES[e.k].sp*dt;e.y+=Math.sin(a)*ETYPES[e.k].sp*dt;
       if(ETYPES[e.k].ranged){if(d<150){e.x-=Math.cos(a)*140*dt;e.y-=Math.sin(a)*140*dt}if(d<330&&e.cd<=0){EPROJ.push({x:e.x,y:e.y,vx:Math.cos(a)*240,vy:Math.sin(a)*240,l:2.5,c:'#b070ff',d:ETYPES[e.k].dmg});e.cd=2.2}}
       else if(d<48){e.s='wind';e.t=ETYPES[e.k].wind;e.fx=Math.cos(a);e.fy=Math.sin(a);e.hitDone=false}
+      if(nearPillar(P.x,P.y,95)){e.s='idle';e.t=.2}
     }else if(e.s==='wind'){if(e.t<=0){e.s='strike';e.t=0.25}}
     else if(e.s==='strike'){
       e.x+=e.fx*160*dt;e.y+=e.fy*160*dt;
@@ -240,7 +277,7 @@ function update(dt){
   // boss
   if(boss&&boss.alive){
     const b=boss;if(b.flash>0)b.flash-=dt;
-    if(b.hp<=0){b.alive=false;gateClosed=false;bossDone[b.kind]=true;burst(b.x,b.y,'#ffffff',40);burst(b.x,b.y,SPELLS[b.kind].c,50);if(!bossDone.every(Boolean))mkBoss(nextBoss());P.souls+=b.souls;P.spells[b.kind]=true;impact(.18,.65,SPELLS[b.kind].c,b.x,b.y);say('SPELL LEARNED: '+SPELLS[b.kind].name+'  ['+SPELLS[b.kind].key+']',4.5);}
+    if(b.hp<=0){b.alive=false;gateClosed=false;bossDone[b.kind]=true;P.souls+=b.souls;P.spells[b.kind]=true;burst(b.x,b.y,'#ffffff',40);burst(b.x,b.y,SPELLS[b.kind].c,50);impact(.18,.65,SPELLS[b.kind].c,b.x,b.y);say('SPELL LEARNED: '+SPELLS[b.kind].name+'  ['+SPELLS[b.kind].key+']',3.5);openPortalFor(b.kind); if(!BOSSDEFS[b.kind].portal.final) say('A portal opened. Enter it for the next boss.',3.2); else say('Final boss defeated. The portal hums in triumph.',3.2); }
     else{
       const d=Math.hypot(P.x-b.x,P.y-b.y),a=Math.atan2(P.y-b.y,P.x-b.x);
       b.t-=dt;
@@ -276,7 +313,7 @@ const R=new THREE.WebGLRenderer({canvas:glc,antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setSize(W,H,false);
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.35;
-const scene=new THREE.Scene();scene.background=new THREE.Color('#050404');scene.fog=new THREE.Fog('#050404',650,1400);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#050404');scene.fog=new THREE.FogExp2('#06070a',0.00125);
 const camera=new THREE.PerspectiveCamera(40,W/H,5,4000);
 const CAMOFF=new THREE.Vector3(0,460,370),camFocus=new THREE.Vector3(P.x,0,P.y);
 const GC={},geo=(k,f)=>GC[k]||(GC[k]=f());
@@ -291,33 +328,71 @@ const ARENAS=[[2540,320,'255,140,40',150],[4050,320,'120,210,255',100],[4700,320
 
 // floor: one painted texture shared by the floor pieces either side of the chasm and the bridge
 const FS=.8;
-const floorTex=ctex(Math.round(WW*FS),Math.round(WH*FS),x=>{x.scale(FS,FS);x.fillStyle='#050404';x.fillRect(0,0,WW,WH);
+function paintFloor(ctx){const x=ctx;x.scale(FS,FS);x.fillStyle='#050404';x.fillRect(0,0,WW,WH);
+  const blot=(X,Y,w,h,rgb,n,max,a=7)=>{for(let i=0;i<n;i++){x.fillStyle='rgba('+rgb+','+rnd()*max+')';x.beginPath();x.ellipse(X+rnd()*w,Y+rnd()*h,4+rnd()*20,3+rnd()*11,rnd()*3,0,a);x.fill()}};
+  const cracks=(X,Y,w,h,col,n,alpha=.28)=>{for(let i=0;i<n;i++){x.strokeStyle='rgba('+col+','+(rnd()*alpha)+')';x.lineWidth=.8+rnd()*1.8;x.beginPath();let px=X+rnd()*w,py=Y+rnd()*h;x.moveTo(px,py);const seg=2+Math.floor(rnd()*4);for(let s=0;s<seg;s++){px+= (rnd()-.5)*40; py+=(rnd()-.5)*28; x.lineTo(px,py);}x.stroke()}};
+  const pebbles=(X,Y,w,h,n)=>{for(let i=0;i<n;i++){x.fillStyle='rgba('+(rnd()<.5?'120,110,100':'35,30,26')+','+(0.15+rnd()*0.25)+')';x.beginPath();x.ellipse(X+rnd()*w,Y+rnd()*h,1+rnd()*3,1+rnd()*2,rnd()*3,0,7);x.fill()}};
+  const path=(pts,wid,fill,edge)=>{x.save();x.lineCap='round';x.lineJoin='round';x.strokeStyle=fill;x.lineWidth=wid;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();x.strokeStyle=edge;x.lineWidth=wid*0.55;x.stroke();x.restore();};
   const stone=(X,Y,w,h,a,b,deco)=>{
     x.fillStyle=a;x.fillRect(X,Y,w,h);const S=56;
     for(let ty=Y;ty<Y+h;ty+=S)for(let tx=X;tx<X+w;tx+=S){
       const tw=Math.min(S,X+w-tx),th=Math.min(S,Y+h-ty),j=()=>(rnd()-.5)*7;
       x.beginPath();x.moveTo(tx+2+j(),ty+2+j());x.lineTo(tx+tw-2+j(),ty+3+j());x.lineTo(tx+tw-3+j(),ty+th-2+j());x.lineTo(tx+3+j(),ty+th-3+j());x.closePath();
-      x.fillStyle=rnd()<.5?a:b;x.fill();x.strokeStyle='rgba(0,0,0,.42)';x.lineWidth=2.4;x.stroke();
-      if(rnd()<.32){x.strokeStyle='rgba(0,0,0,.28)';x.lineWidth=1.2;x.beginPath();x.moveTo(tx+tw*.28,ty+th*.18);x.lineTo(tx+tw*.55+j(),ty+th*.6);x.lineTo(tx+tw*.78,ty+th*.86);x.stroke()}
-      for(let i=0;i<12;i++){x.fillStyle='rgba('+(rnd()<.5?'255,255,255':'0,0,0')+','+rnd()*.1+')';x.fillRect(tx+rnd()*tw,ty+rnd()*th,2+rnd()*8,2+rnd()*4)}
+      x.fillStyle=rnd()<.5?a:b;x.fill();
+      const g=x.createLinearGradient(tx,ty,tx+tw,ty+th);g.addColorStop(0,'rgba(255,255,255,.05)');g.addColorStop(1,'rgba(0,0,0,.08)');x.fillStyle=g;x.fill();
+      x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=2.4;x.stroke();
+      x.strokeStyle='rgba(255,255,255,.05)';x.lineWidth=1;x.stroke();
+      if(rnd()<.38){x.strokeStyle='rgba(0,0,0,.28)';x.lineWidth=1.2;x.beginPath();x.moveTo(tx+tw*.28,ty+th*.18);x.lineTo(tx+tw*.55+j(),ty+th*.6);x.lineTo(tx+tw*.78,ty+th*.86);x.stroke()}
+      for(let i=0;i<14;i++){x.fillStyle='rgba('+(rnd()<.5?'255,255,255':'0,0,0')+','+rnd()*.12+')';x.fillRect(tx+rnd()*tw,ty+rnd()*th,2+rnd()*8,2+rnd()*4)}
     }
+    x.fillStyle='rgba(0,0,0,.18)';x.fillRect(X,Y,w,10);x.fillRect(X,Y+h-10,w,10);
     if(deco)deco(X,Y,w,h)
   };
-  const blot=(X,Y,w,h,rgb,n,max)=>{for(let i=0;i<n;i++){x.fillStyle='rgba('+rgb+','+rnd()*max+')';x.beginPath();x.ellipse(X+rnd()*w,Y+rnd()*h,4+rnd()*20,3+rnd()*11,rnd()*3,0,7);x.fill()}};
-  stone(0,60,800,520,'#4a4238','#3f382f',(X,Y,w,h)=>blot(X,Y,w,h,'62,96,52',90,.14));
-  stone(800,120,840,400,'#3c3842','#332f39',(X,Y,w,h)=>{blot(X,Y,w,h,'90,130,150',70,.11);blot(X,Y,w,h,'20,18,25',40,.2)});
-  stone(2200,150,500,340,'#523828','#472f21',(X,Y,w,h)=>{blot(X,Y,w,h,'20,14,10',60,.22);for(let i=0;i<26;i++){x.strokeStyle='rgba(255,110,35,'+rnd()*.35+')';x.lineWidth=1+rnd()*2;x.beginPath();const px=X+rnd()*w,py=Y+rnd()*h;x.moveTo(px,py);x.lineTo(px+(rnd()-.5)*34,py+(rnd()-.5)*26);x.stroke()}});
-  stone(2700,270,100,100,'#2e3e4c','#273541');
-  stone(2800,100,900,440,'#2f4454','#283a49',(X,Y,w,h)=>{blot(X,Y,w,h,'210,240,255',80,.13);for(let i=0;i<30;i++){x.strokeStyle='rgba(190,235,255,'+rnd()*.3+')';x.lineWidth=1.5;x.beginPath();const px=X+rnd()*w,py=Y+rnd()*h;x.moveTo(px,py);x.lineTo(px+20+rnd()*30,py-8-rnd()*18);x.stroke()}});
-  stone(3700,100,630,440,'#36526c','#2d4760',(X,Y,w,h)=>blot(X,Y,w,h,'220,245,255',70,.16));
-  stone(4330,100,570,440,'#3c2e52','#322646',(X,Y,w,h)=>{blot(X,Y,w,h,'180,100,255',80,.13);for(let i=0;i<14;i++){const px=X+rnd()*w,py=Y+rnd()*h;x.strokeStyle='rgba(200,130,255,.22)';x.lineWidth=2;x.beginPath();x.arc(px,py,10+rnd()*28,0,7);x.stroke()}});
-  for(const a of ARENAS){x.strokeStyle='rgba('+a[2]+',.22)';x.lineWidth=7;x.beginPath();x.arc(a[0],a[1],112,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(a[0],a[1],138,0,7);x.stroke()}
-  x.fillStyle='#5e4c38';x.fillRect(1646,250,554,160);x.strokeStyle='#2e251b';x.lineWidth=3;for(let i=1646;i<2200;i+=26){x.beginPath();x.moveTo(i,250);x.lineTo(i,410);x.stroke()}
+  stone(0,60,800,520,'#4a4238','#3f382f',(X,Y,w,h)=>{blot(X,Y,w,h,'62,96,52',120,.16);blot(X,Y,w,h,'35,28,20',50,.12);cracks(X,Y,w,h,'0,0,0',26,.22);pebbles(X,Y,w,h,90);
+    path([[80,320],[260,300],[520,330],[780,320]],72,'rgba(70,62,52,.55)','rgba(110,98,80,.18)');
+    x.fillStyle='rgba(120,90,60,.22)';x.fillRect(120,260,160,120);x.strokeStyle='rgba(200,170,120,.2)';x.lineWidth=3;x.strokeRect(120,260,160,120);
+  });
+  stone(800,120,840,400,'#3c3842','#332f39',(X,Y,w,h)=>{blot(X,Y,w,h,'90,130,150',90,.13);blot(X,Y,w,h,'20,18,25',55,.24);cracks(X,Y,w,h,'110,120,150',18,.18);pebbles(X,Y,w,h,70);
+    path([[820,320],[1040,340],[1260,300],[1500,330],[1620,320]],64,'rgba(62,58,72,.55)','rgba(140,130,160,.10)');
+    for(let i=0;i<5;i++){x.strokeStyle='rgba(120,170,200,.10)';x.lineWidth=2;x.beginPath();x.arc(1200,320,60+i*40,0,Math.PI*2);x.stroke();}
+  });
+  stone(2200,150,500,340,'#523828','#472f21',(X,Y,w,h)=>{blot(X,Y,w,h,'20,14,10',80,.25);blot(X,Y,w,h,'255,120,40',35,.10);cracks(X,Y,w,h,'255,90,30',40,.35);pebbles(X,Y,w,h,60);
+    for(let i=0;i<55;i++){x.strokeStyle='rgba(255,'+(80+Math.floor(rnd()*90))+',20,'+(0.15+rnd()*0.35)+')';x.lineWidth=1+rnd()*2.5;x.beginPath();const px=X+rnd()*w,py=Y+rnd()*h;x.moveTo(px,py);x.lineTo(px+(rnd()-.5)*40,py+(rnd()-.5)*30);x.stroke()}
+    for(let i=0;i<20;i++){x.fillStyle='rgba(255,150,60,'+(0.08+rnd()*0.18)+')';x.beginPath();x.ellipse(X+40+rnd()*(w-80),Y+40+rnd()*(h-80),8+rnd()*18,4+rnd()*10,rnd()*2,0,7);x.fill()}
+  });
+  stone(2700,270,100,100,'#2e3e4c','#273541',(X,Y,w,h)=>{cracks(X,Y,w,h,'180,230,255',8,.2);});
+  stone(2800,100,900,440,'#2f4454','#283a49',(X,Y,w,h)=>{blot(X,Y,w,h,'210,240,255',120,.16);blot(X,Y,w,h,'140,190,220',60,.10);cracks(X,Y,w,h,'190,235,255',28,.28);pebbles(X,Y,w,h,55);
+    path([[2820,320],[3000,300],[3300,340],[3520,300],[3680,320]],68,'rgba(70,96,120,.42)','rgba(190,225,245,.10)');
+    for(let i=0;i<45;i++){x.strokeStyle='rgba(190,235,255,'+rnd()*.35+')';x.lineWidth=1.2+rnd()*1.2;x.beginPath();const px=X+rnd()*w,py=Y+rnd()*h;x.moveTo(px,py);x.lineTo(px+20+rnd()*35,py-8-rnd()*22);x.stroke()}
+  });
+  stone(3700,100,630,440,'#36526c','#2d4760',(X,Y,w,h)=>{blot(X,Y,w,h,'220,245,255',100,.18);cracks(X,Y,w,h,'210,245,255',35,.22);for(let i=0;i<10;i++){x.strokeStyle='rgba(200,240,255,.18)';x.lineWidth=2;x.beginPath();x.arc(X+w/2,Y+h/2,30+i*28,0,Math.PI*2);x.stroke()}});
+  stone(4330,100,570,440,'#3c2e52','#322646',(X,Y,w,h)=>{blot(X,Y,w,h,'180,100,255',110,.15);blot(X,Y,w,h,'20,10,30',50,.18);cracks(X,Y,w,h,'200,130,255',34,.26);pebbles(X,Y,w,h,50);
+    path([[4350,320],[4480,320],[4620,320],[4780,320],[4880,320]],62,'rgba(62,42,86,.55)','rgba(200,140,255,.10)');
+    for(let i=0;i<22;i++){const px=X+rnd()*w,py=Y+rnd()*h;x.strokeStyle='rgba(200,130,255,'+(0.12+rnd()*0.18)+')';x.lineWidth=2;x.beginPath();x.arc(px,py,10+rnd()*34,0,7);x.stroke();x.beginPath();x.moveTo(px-18,py);x.lineTo(px+18,py);x.moveTo(px,py-18);x.lineTo(px,py+18);x.stroke()}
+  });
+
+  for(const a of ARENAS){x.save();x.strokeStyle='rgba('+a[2]+',.28)';x.lineWidth=8;x.beginPath();x.arc(a[0],a[1],112,0,7);x.stroke();x.lineWidth=2;x.beginPath();x.arc(a[0],a[1],138,0,7);x.stroke();x.lineWidth=1.5;x.beginPath();x.arc(a[0],a[1],70,0,7);x.stroke();
+    for(let i=0;i<12;i++){const ang=i*Math.PI/6; x.beginPath(); x.moveTo(a[0]+Math.cos(ang)*72,a[1]+Math.sin(ang)*72); x.lineTo(a[0]+Math.cos(ang)*136,a[1]+Math.sin(ang)*136); x.stroke();}
+    x.restore();}
+  x.fillStyle='#5e4c38';x.fillRect(1646,250,554,160);
+  const wg=x.createLinearGradient(1646,250,1646,410);wg.addColorStop(0,'rgba(0,0,0,.25)');wg.addColorStop(.5,'rgba(255,220,150,.04)');wg.addColorStop(1,'rgba(0,0,0,.25)');x.fillStyle=wg;x.fillRect(1646,250,554,160);
+  x.strokeStyle='#2e251b';x.lineWidth=3;for(let i=1646;i<2200;i+=26){x.beginPath();x.moveTo(i,250);x.lineTo(i,410);x.stroke()}
+  x.strokeStyle='rgba(90,70,45,.7)';x.lineWidth=2;for(let i=1646;i<2200;i+=52){x.beginPath();x.moveTo(i,252);x.lineTo(i+26,408);x.stroke()}
+  x.strokeStyle='rgba(0,0,0,.25)';x.lineWidth=5;x.strokeRect(1650,254,546,152);
   for(const d of DEC){x.fillStyle=d.c;x.beginPath();x.ellipse(d.x,d.y,d.r*1.4,d.r,0,0,7);x.fill()}
-  for(const k of CRK){const c=ARENAS.find(a=>a[0]===k.a[0])[2];x.strokeStyle='rgba('+c+',.9)';x.shadowColor='rgb('+c+')';x.shadowBlur=8;x.lineWidth=2.5;x.beginPath();k.pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke()}
-  x.shadowBlur=0});
+  for(const k of CRK){const c=ARENAS.find(a=>a[0]===k.a[0])[2];x.strokeStyle='rgba('+c+',.95)';x.shadowColor='rgb('+c+')';x.shadowBlur=10;x.lineWidth=2.5;x.beginPath();k.pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke()}
+  x.shadowBlur=0;
+}
+const floorCanvas=document.createElement('canvas');floorCanvas.width=Math.round(WW*FS);floorCanvas.height=Math.round(WH*FS);
+paintFloor(floorCanvas.getContext('2d'));
+const floorTex=new THREE.CanvasTexture(floorCanvas);floorTex.colorSpace=THREE.SRGBColorSpace;floorTex.anisotropy=R.capabilities.getMaxAnisotropy();
+const bumpCanvas=document.createElement('canvas');bumpCanvas.width=floorCanvas.width;bumpCanvas.height=floorCanvas.height;
+const bctx=bumpCanvas.getContext('2d');bctx.drawImage(floorCanvas,0,0);bctx.globalCompositeOperation='saturation';bctx.fillStyle='#888';bctx.fillRect(0,0,bumpCanvas.width,bumpCanvas.height);bctx.globalCompositeOperation='source-over';
+for(let i=0;i<1800;i++){bctx.fillStyle='rgba('+(Math.random()<.5?'255,255,255':'0,0,0')+','+(Math.random()*.08)+')';bctx.fillRect(Math.random()*bumpCanvas.width,Math.random()*bumpCanvas.height,1+Math.random()*3,1+Math.random()*3)}
+const floorBump=new THREE.CanvasTexture(bumpCanvas);floorBump.colorSpace=THREE.NoColorSpace;
 function floorPiece(X,Y,w,h){const t=floorTex.clone();t.repeat.set(w/WW,h/WH);t.offset.set(X/WW,1-(Y+h)/WH);t.needsUpdate=true;
-  const m=flat(M(new THREE.PlaneGeometry(w,h),std('#ffffff',{map:t,roughness:.92,metalness:0}),X+w/2,0,Y+h/2));m.castShadow=false;scene.add(m)}
+  const b=floorBump.clone();b.repeat.copy(t.repeat);b.offset.copy(t.offset);b.needsUpdate=true;
+  const m=flat(M(new THREE.PlaneGeometry(w,h),std('#ffffff',{map:t,bumpMap:b,bumpScale:2.4,roughness:.96,metalness:.02}),X+w/2,0,Y+h/2));m.castShadow=false;scene.add(m)}
 floorPiece(0,0,1646,WH);floorPiece(2200,0,WW-2200,WH);floorPiece(1646,250,554,160);
 // chasm under the Ashen Bridge
 const rock=std('#1c1713',{roughness:1});
@@ -380,6 +455,32 @@ const AR=ARENAS.map(([x,y,c,ty])=>{const col='rgb('+c+')',gr=new THREE.Group();g
   for(let bx=x-180;bx<=x+180;bx+=90){const p=M(geo('ban',()=>new THREE.PlaneGeometry(24,60)),std('#ffffff',{map:ban,side:THREE.DoubleSide}),bx,80,ty+1.5);scene.add(p)}
   return{x,y,gr,hex,runes,c:new THREE.Color(col)}});
 
+function addFloorDetails(){
+  const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,metalness:.05,transparent:true,...o});
+  const flatM=(g,x,y,z,rx=-Math.PI/2,ry=0)=>{g.rotation.x=rx;g.rotation.y=ry;g.position.set(x,.35,z);g.receiveShadow=true;scene.add(g);return g};
+  // courtyard rugs / moss / puddles
+  flatM(M(new THREE.PlaneGeometry(150,90),mat('#6a4a2e',{opacity:.55})),200,0,320, -Math.PI/2, .08);
+  flatM(M(new THREE.PlaneGeometry(110,70),mat('#5f432b',{opacity:.5})),560,0,320, -Math.PI/2,-.12);
+  for(const [x,y,r] of [[320,430,26],[650,220,18],[720,470,22],[980,260,20]]){ flatM(M(new THREE.CircleGeometry(r,20),mat('#4f6a45',{opacity:.28})),x,0,y); }
+  for(const [x,y,rx,ry] of [[430,330,7,2.8],[980,360,9,3.4],[1460,300,7,2.6],[1180,430,6,2.2]]){ const p=flatM(M(new THREE.CircleGeometry(10,28),mat('#6aa7c8',{opacity:.18,roughness:.15,metalness:.25})),x,0,y); p.scale.set(rx/10,ry/10,1); }
+  // crypt carpets and grime
+  flatM(M(new THREE.PlaneGeometry(220,90),mat('#4a334f',{opacity:.35})),1200,0,320,-Math.PI/2,0);
+  flatM(M(new THREE.PlaneGeometry(120,70),mat('#3f2a44',{opacity:.32})),1500,0,250,-Math.PI/2,.18);
+  for(const [x,y] of [[900,420],[1100,210],[1360,430],[1560,220]]) flatM(M(new THREE.RingGeometry(10,18,24),add('#8fd8ff',{opacity:.18})),x,0,y);
+  // ash hall embers / scorched rugs
+  flatM(M(new THREE.CircleGeometry(70,40),mat('#2b1810',{opacity:.45})),2450,0,320);
+  flatM(M(new THREE.RingGeometry(58,74,48),add('#ff7a2a',{opacity:.22})),2450,0,320);
+  for(const [x,y,r] of [[2320,240,18],[2580,400,22],[2520,220,14],[2360,430,16]]){ const p=flatM(M(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:'#ff7a2a',transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false})),x,0,y); p.position.y=.4; }
+  // frost floor inlays / ice sheets
+  flatM(M(new THREE.PlaneGeometry(420,120),mat('#8fc7e6',{opacity:.10,roughness:.15,metalness:.05})),3200,0,320,-Math.PI/2,0);
+  for(const [x,y,w,h,a] of [[3000,320,120,70,.1],[3400,260,90,55,-.2],[4000,340,150,80,.08],[4200,250,90,50,.2]]){
+    const p=flatM(M(new THREE.PlaneGeometry(w,h),mat('#cfeeff',{opacity:.10,roughness:.08,metalness:.05})),x,0,y,-Math.PI/2,a); p.position.y=.45;
+    flatM(M(new THREE.RingGeometry(Math.min(w,h)*.28,Math.min(w,h)*.32,40),add('#bfe9ff',{opacity:.12})),x,0,y);
+  }
+  // void ritual path
+  for(const [x,y] of [[4460,320],[4620,320],[4780,320]]) flatM(M(new THREE.RingGeometry(18,24,6),add('#c07cff',{opacity:.22})),x,0,y);
+  flatM(M(new THREE.PlaneGeometry(420,26),add('#8d4dff',{opacity:.06})),4620,0,320,-Math.PI/2,0);
+}
 // scenery: broken architecture, foliage, tombs, icicles and void monoliths instead of bare blocks
 function buildScenery(){
   const ST={stone:std('#6b6258',{roughness:1}),dark:std('#2c2622',{roughness:1}),ash:std('#3a312a',{roughness:1}),ice:std('#a9d8ee',{roughness:.25,transparent:true,opacity:.9}),obs:std('#241a30',{roughness:.5,metalness:.35}),bone:std('#c9bfae',{roughness:.9}),wood:std('#4a3524',{roughness:1})};
@@ -416,22 +517,39 @@ function buildScenery(){
   for(let x=1680;x<2180;x+=72){const pl=M(new THREE.BoxGeometry(60,6,13),ST.wood,x+rnd()*10,-6,250+rnd()*6);pl.rotation.z=(rnd()-.5)*.25;scene.add(pl)}
   for(let x=1690;x<2180;x+=105){const z=x%210<105?125:555;M(new THREE.ConeGeometry(16,110+rnd()*90,6),ST.dark,x,-48,z)}
   for(const x of [1720,1900,2080])glow('#ff7a30',70,scene,x,-80,330);
-  // Cinder Hall: collapsed columns, iron cages, ash heaps and torn banners
+  // Cinder Hall (Level 1 boss arena): lava-cracked forge, braziers, chains, ash - designed for the Cinder Knight
   for(const [x,y] of [[2260,110],[2420,540],[2600,110]])col(x,y,52+rnd()*26,ST.ash,true);
-  cage(2380,140,74);cage(2560,520,74);rubble(2500,470,16,ST.ash);banner(2300,118,52,'#7a2a12');banner(2640,540,52,'#7a2a12');
-  // Frostbound Cloister and throne: icy columns, icicles, frozen statues and crystal clusters
-  for(let x=2850;x<4300;x+=190){const z=rnd()<.5?115:565;col(x,z,52+rnd()*40,ST.ice,rnd()<.3);icicles(x,z,5);crystal(x+40,z<350?z+30:z-30,38+rnd()*34,'#8ad8ff')}
-  for(const [x,y] of [[3000,520],[3300,125],[3600,540],[3900,125],[4200,540]]){crystal(x,y,62+rnd()*40,'#bfeaff');statue(x,y<350?165:475,ST.ice)}
-  // Void halls: obsidian monoliths, floating rings and violet witchlights
-  for(let x=4390;x<4900;x+=140){const z=rnd()<.5?132:548;const h=90+rnd()*70;const m=M(new THREE.ConeGeometry(12,h,5),ST.obs,x,h/2,z);m.rotation.z=(rnd()-.5)*.28;scene.add(m);glow('#c880ff',60,scene,x,h,z)}
-  for(const [x,y] of [[4500,320],[4750,245],[4880,400]]){const g=new THREE.Group();const r=M(new THREE.TorusGeometry(30,2,8,36),add('#c880ff',{opacity:.6}),0,52,0,g);r.rotation.x=Math.PI/2;put(g,x,y)}
+  for(const [x,y] of [[2365,210],[2365,430],[2615,210],[2615,430]]){const g=new THREE.Group();M(new THREE.CylinderGeometry(5,7,20,8),ST.dark,0,10,0,g);M(new THREE.CylinderGeometry(8,5,5,8),ST.ash,0,22,0,g);M(new THREE.SphereGeometry(4,8,6),new THREE.MeshBasicMaterial({color:'#ff8a30'}),0,26,0,g);glow('#ff7a30',40,g,0,28,0);put(g,x,y);}
+  cage(2380,140,74);cage(2560,520,74);rubble(2500,470,16,ST.ash);rubble(2480,190,10,ST.ash);
+  banner(2300,118,52,'#7a2a12');banner(2640,540,52,'#7a2a12');
+  for(const [x,y] of [[2445,320],[2635,320]]){const an=M(new THREE.TorusGeometry(16,1.8,8,24),std('#5a3a24',{metalness:.5,roughness:.7}),x,42,y);an.rotation.y=Math.PI/2;scene.add(an);}
+  for(const x of [2400,2500,2600]){const s=M(new THREE.ConeGeometry(10,26,6),ST.ash,x,13,320);s.rotation.x=Math.PI;scene.add(s);}
+
+  // Frostbound Cloister / Frozen Throne (Level 2): icy arches, crystal spires, frozen statues - designed for Frost Wraith Queen
+  for(let x=2850;x<3730;x+=190){const z=x%380<100?115:565;col(x,z,52+rnd()*40,ST.ice,rnd()<.3);icicles(x,z,5);crystal(x+40,z<350?z+30:z-30,38+rnd()*34,'#8ad8ff')}
+  for(const [x,y] of [[3000,520],[3300,125],[3600,540]]){crystal(x,y,62+rnd()*40,'#bfeaff');statue(x,y<350?165:475,ST.ice)}
+  for(const [x,y] of [[3920,180],[3920,460],[4200,180],[4200,460]]){crystal(x,y,80+rnd()*30,'#d8f4ff');glow('#9adfff',55,scene,x,60,y)}
+  for(const x of [3880,4020,4160,4280]){const a=arch(x,320,280,92,ST.ice);a.rotation.y=Math.PI/2;}
+  for(const [x,y] of [[4050,150],[4050,490]]){statue(x,y,ST.ice);}
+
+  // Hall of the Void (Level 3): obsidian monoliths, void rings, ritual sigils - designed for Void Sovereign
+  for(let x=4390;x<4900;x+=140){const z=x%280<140?132:548;const h=90+rnd()*70;const m=M(new THREE.ConeGeometry(12,h,5),ST.obs,x,h/2,z);m.rotation.z=(rnd()-.5)*.28;scene.add(m);glow('#c880ff',60,scene,x,h,z)}
+  for(const [x,y] of [[4520,250],[4520,390],[4760,250],[4760,390]]){const g=new THREE.Group();M(new THREE.TorusGeometry(22,1.8,8,32),add('#c880ff',{opacity:.75}),0,44,0,g).rotation.x=Math.PI/2;M(new THREE.CylinderGeometry(3,5,44,8),ST.obs,0,22,0,g);put(g,x,y);glow('#a060ff',45,g,0,44,0)}
+  for(const [x,y] of [[4630,320],[4880,320]]){const g=new THREE.Group();M(new THREE.TorusGeometry(34,2.2,8,40),add('#c880ff',{opacity:.55}),0,56,0,g).rotation.x=Math.PI/2;M(new THREE.TorusGeometry(24,1.5,8,32),add('#e0b0ff',{opacity:.35}),0,56,0,g).rotation.y=Math.PI/2;put(g,x,y);glow('#c880ff',70,g,0,56,0)}
+  for(const [x,y] of [[4460,180],[4460,460],[4700,150],[4700,490],[4860,200],[4860,440]]) crystal(x,y,34+rnd()*26,'#b07cff');
 }
 buildScenery();
+addFloorDetails();
 
 // lights: moonlight with shadows that follows the player, a lantern on the player, and a pool of point lights given to the nearest sources each frame
 scene.add(new THREE.HemisphereLight('#7a88b0','#2a2018',1.1));
 const sun=new THREE.DirectionalLight('#b4c2ee',1.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-520,right:520,top:420,bottom:-420,near:50,far:2000});sun.shadow.bias=-.0006;scene.add(sun,sun.target);
 const lantern=new THREE.PointLight('#ffd2a0',1.3,300,0);scene.add(lantern);
+const ambientDust=new THREE.Group();scene.add(ambientDust);
+for(let i=0;i<120;i++){const m=M(geo('dust',()=>new THREE.SphereGeometry(1,5,4)),new THREE.MeshBasicMaterial({color:'#d8d0c0',transparent:true,opacity:.18}),100+Math.random()*4700,6+Math.random()*90,80+Math.random()*480,ambientDust);m.userData={bx:m.position.x,by:m.position.y,bz:m.position.z,sp:.2+Math.random()*.6,ph:Math.random()*6.28};}
+const godRays=[];for(const [x,y,c] of [[980,320,'#9cc7ff'],[2460,320,'#ff9a4a'],[4000,320,'#aee6ff'],[4680,320,'#c88aff']]){
+  const cone=M(new THREE.ConeGeometry(70,260,24,1,true),add(c,{opacity:.035}),x,170,y); cone.rotation.x=Math.PI; scene.add(cone); godRays.push({m:cone,base:cone.material.opacity,ph:Math.random()*6});
+}
 const LP=[];for(let i=0;i<8;i++){const l=new THREE.PointLight('#fff',0,240,0);scene.add(l);LP.push(l)}
 
 // characters
@@ -489,7 +607,7 @@ const slash=new THREE.Group(),slashM=flat(M(new THREE.RingGeometry(30,60,24,1,-1
 const guard=new THREE.Group();flat(M(new THREE.RingGeometry(19,25,16,1,-1,2),add('#6fa0e0',{opacity:.8}),0,0,0,guard));scene.add(guard);
 const castR=flat(M(new THREE.RingGeometry(17,21,40),add('#6ebeff')));scene.add(castR);
 
-const EPAL={hollow:['#6d7866','#2f3629','#ff9a2a','#8a5a32'],imp:['#9aa84a','#3a4420','#ffe040','#c0c060'],brute:['#8a5444','#3a2018','#ff5a20','#5a4a40'],mage:['#6a5a9a','#2a2048','#d080ff','#4a3a2a']};
+const EPAL={hollow:['#6d7866','#2f3629','#ff9a2a','#8a5a32'],imp:['#9aa84a','#3a4420','#ffe040','#c0c060'],brute:['#8a5444','#3a2018','#ff5a20','#5a4a40'],mage:['#6a5a9a','#2a2048','#d080ff','#4a3a2a'],hound:['#7a6a5a','#3a2e24','#ff7a3a','#8a6a54'],sentinel:['#7f8ea2','#2b3440','#8fe0ff','#7a8898']};
 function enemyModel(k){const p=EPAL[k],root=new THREE.Group(),fig=new THREE.Group();root.add(fig);
   const skin=std(p[0],{roughness:.92}),cloth=std(p[1],{roughness:1,side:THREE.DoubleSide}),eye=new THREE.MeshBasicMaterial({color:p[2]}),wep=std(p[3],{metalness:.4,roughness:.6});
   const arm=new THREE.Group();fig.add(arm);let hover=0;
@@ -529,6 +647,41 @@ function enemyModel(k){const p=EPAL[k],root=new THREE.Group(),fig=new THREE.Grou
     M(geo('mstaff',()=>new THREE.CylinderGeometry(1.3,1.3,52,6)),wep,10,4,0,arm).rotation.z=.12;
     M(geo('msorb',()=>new THREE.SphereGeometry(4,10,8)),eye,16,30,0,arm);
     glow(p[2],30,arm,16,30,0);
+  }else if(k==='hound'){
+    fig.rotation.x=.05;
+    M(geo('hbody',()=>new THREE.BoxGeometry(28,10,12)),skin,0,14,0,fig);
+    M(geo('hchest',()=>new THREE.BoxGeometry(14,11,13)),skin,10,15,0,fig);
+    M(geo('hhip',()=>new THREE.BoxGeometry(12,10,12)),skin,-10,14,0,fig);
+    for(const s of [-1,1]){
+      M(geo('hleg',()=>new THREE.CylinderGeometry(1.8,1.4,12,6)),skin,12,6,4*s,fig);
+      M(geo('hleg2',()=>new THREE.CylinderGeometry(1.8,1.4,12,6)),skin,-10,6,4*s,fig);
+      M(geo('hpaw',()=>new THREE.BoxGeometry(4,2,3)),wep,13,1,4*s,fig);
+      M(geo('hpaw'),wep,-9,1,4*s,fig);
+    }
+    M(geo('hneck',()=>new THREE.CylinderGeometry(3,4,10,7)),skin,18,20,0,fig).rotation.z=-.8;
+    M(geo('hhead',()=>new THREE.BoxGeometry(14,8,9)),skin,26,24,0,fig);
+    M(geo('hsnout',()=>new THREE.BoxGeometry(10,4,6)),wep,33,22,0,fig);
+    M(geo('hear',()=>new THREE.ConeGeometry(1.8,6,5)),skin,23,30,3,fig);M(geo('hear'),skin,23,30,-3,fig);
+    M(geo('heye',()=>new THREE.SphereGeometry(1.2,6,4)),eye,29,26,3.2,fig);M(geo('heye'),eye,29,26,-3.2,fig);
+    M(geo('htail',()=>new THREE.CylinderGeometry(1.2,2.2,16,6)),skin,-20,18,0,fig).rotation.z=.9;
+    arm.position.set(24,22,0);
+    M(geo('hjaw',()=>new THREE.BoxGeometry(8,2,5)),wep,8,-3,0,arm);
+  }else if(k==='sentinel'){
+    M(geo('sleg',()=>new THREE.BoxGeometry(7,18,6)),skin,0,9,-6,fig);M(geo('sleg'),skin,0,9,6,fig);
+    M(geo('stor',()=>new THREE.CylinderGeometry(9,7,22,10)),skin,0,28,0,fig);
+    M(geo('schest',()=>new THREE.BoxGeometry(18,18,18)),std('#6f7f92',{metalness:.65,roughness:.35}),1,31,0,fig);
+    M(geo('sskir',()=>new THREE.CylinderGeometry(8,12,12,10,1,true)),cloth,0,14,0,fig);
+    M(geo('shelm',()=>new THREE.SphereGeometry(7.5,12,10)),std('#8a9aad',{metalness:.75,roughness:.28}),2,44,0,fig);
+    M(geo('svisor',()=>new THREE.BoxGeometry(3,2,10)),std('#1a2230',{metalness:.4,roughness:.4}),8,44,0,fig);
+    M(geo('splume',()=>new THREE.ConeGeometry(2.5,12,6)),cloth,-2,54,0,fig).rotation.z=-.4;
+    M(geo('seye',()=>new THREE.SphereGeometry(1.2,6,4)),eye,9.2,44.5,2.5,fig);M(geo('seye'),eye,9.2,44.5,-2.5,fig);
+    for(const s of [-1,1])M(geo('spauld',()=>new THREE.SphereGeometry(5.5,10,8)),std('#7b8a9c',{metalness:.7,roughness:.3}),0,36,14*s,fig).scale.set(1,.8,1);
+    M(geo('sarmL',()=>new THREE.BoxGeometry(14,4,4)),skin,4,32,-12,fig);
+    M(geo('sshield',()=>new THREE.CylinderGeometry(10,10,2.5,8)),std('#6d7d90',{metalness:.7,roughness:.3}),12,30,-16,fig).rotation.z=Math.PI/2;
+    arm.position.set(2,34,12);
+    M(geo('sarm',()=>new THREE.BoxGeometry(14,4,4)),skin,7,0,0,arm);
+    M(geo('sspear',()=>new THREE.CylinderGeometry(1.2,1.2,54,6)),wep,26,-2,0,arm).rotation.z=-Math.PI/2;
+    M(geo('stip',()=>new THREE.ConeGeometry(2.4,10,6)),std('#d7e3f0',{metalness:.7,roughness:.25}),54,-2,0,arm).rotation.z=-Math.PI/2;
   }else{
     fig.rotation.x=.12;
     M(geo('eleg',()=>new THREE.BoxGeometry(5,14,4)),skin,0,7,-4,fig);M(geo('eleg'),skin,0,7,4,fig);
@@ -592,6 +745,13 @@ const BM=BPAL.map((p,kind)=>{const root=new THREE.Group(),fig=new THREE.Group();
 const slamT=new THREE.Group(),slamIn=flat(M(new THREE.CircleGeometry(80,48),add('#ff3000',{opacity:.25}),0,0,0,slamT));flat(M(new THREE.RingGeometry(77,81,64),add('#ff4040',{opacity:.9}),0,.1,0,slamT));scene.add(slamT);
 const chargeT=new THREE.Group();flat(M(new THREE.PlaneGeometry(1,4),add('#ff4040',{opacity:.9}),.5,0,0,chargeT));scene.add(chargeT);
 const dropM=new THREE.Group();M(new THREE.SphereGeometry(5,12,10),new THREE.MeshBasicMaterial({color:'#ffe08a'}),0,0,0,dropM);glow('#f0d27a',50,dropM);scene.add(dropM);
+const portalM=new THREE.Group();portalM.visible=false;scene.add(portalM);
+const portalRing=M(new THREE.TorusGeometry(28,2.8,16,64),new THREE.MeshBasicMaterial({color:'#88ddff',transparent:true,opacity:.9}),0,34,0,portalM);portalRing.rotation.y=Math.PI/2;
+const portalInner=M(new THREE.CircleGeometry(24,48),new THREE.MeshBasicMaterial({color:'#88ddff',transparent:true,opacity:.22,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}),0,34,0,portalM);portalInner.rotation.y=Math.PI/2;
+const portalFloor=flat(M(new THREE.RingGeometry(18,36,64),add('#88ddff',{opacity:.45}),0,.5,0,portalM));
+const portalBeam=M(new THREE.CylinderGeometry(18,18,90,24,1,true),add('#88ddff',{opacity:.10}),0,45,0,portalM);
+const portalGlow=glow('#88ddff',140,portalM,0,34,0);
+const portalSparks=[];for(let i=0;i<16;i++) portalSparks.push(M(new THREE.SphereGeometry(1.6,6,4),add('#ffffff',{opacity:.9}),0,34,0,portalM));
 
 // ===== learned boss spells: permanent unlocks that spend mana, with hit-stop impact frames =====
 function allFoes(){return [...enemies,...(boss&&boss.alive?[boss]:[])]}
@@ -776,6 +936,16 @@ function draw(dt){
     p.motes.forEach((m,i)=>{const a=t*1.2+i*.628;m.position.set(Math.cos(a)*30,44+Math.sin(t*2+i)*9,Math.sin(a)*30)})}
   for(const a of AR){a.runes.rotation.y=t*.25;a.hex.rotation.z=t*.2}
   dropM.visible=!!drop;if(drop)dropM.position.set(drop.x,14+Math.sin(t*3)*4,drop.y);
+  // portal
+  portalM.visible=!!portal;
+  if(portal){ portalM.position.set(portal.x,0,portal.y); const c=portal.c; portalRing.material.color.set(c); portalInner.material.color.set(c); portalFloor.material.color.set(c); portalBeam.material.color.set(c); portalGlow.material.color.set(c);
+    portalRing.rotation.z=t*1.8; portalRing.rotation.y=Math.PI/2+Math.sin(t*.8)*.2; portalInner.material.opacity=.16+Math.sin(t*3)*.08; portalBeam.material.opacity=.08+Math.sin(t*2.4)*.04; portalFloor.rotation.z=-t*.8; portalGlow.scale.setScalar(120+Math.sin(t*3)*16);
+    portalSparks.forEach((s,i)=>{const a=t*2.2+i*(Math.PI*2/portalSparks.length); s.position.set(Math.cos(a)*20,34+Math.sin(t*3+i)*18,Math.sin(a)*7); s.material.opacity=.35+Math.sin(t*5+i)*.3; s.material.color.set(c)});
+    if(Math.random()<.45)PART.push({x:portal.x+(Math.random()-.5)*24,y:portal.y+(Math.random()-.5)*24,vx:(Math.random()-.5)*20,vy:(Math.random()-.5)*20,l:.8,m:.8,c,s:2.6,amb:1});
+  }
+  // ambient dust / rays
+  for(const m of ambientDust.children){const d=m.userData; m.position.x=d.bx+Math.sin(t*d.sp+d.ph)*10; m.position.y=d.by+Math.sin(t*d.sp*1.7+d.ph)*8; m.position.z=d.bz+Math.cos(t*d.sp+d.ph)*10; m.material.opacity=.06+((Math.sin(t*1.2+d.ph)+1)*.05);}
+  for(const r of godRays){ r.m.material.opacity=r.base+Math.sin(t*0.7+r.ph)*0.01; r.m.rotation.y=Math.sin(t*0.2+r.ph)*0.08; }
   // player
   animateKnight(dt,t);
   KN.steel.emissive.set(P.heal>0?'#e8a040':'#000');KN.steel.emissiveIntensity=P.heal>0?.6:0;
@@ -831,6 +1001,7 @@ function draw(dt){
   g.clearRect(0,0,W,H);
   for(const e of enemies){const[sx,sy,ok]=scr(e.x,56*ETYPES[e.k].sc,e.y);if(!ok)continue;const bw=e.r*2+8;g.fillStyle='#400';g.fillRect(sx-bw/2,sy,bw,3);g.fillStyle='#c33';g.fillRect(sx-bw/2,sy,bw*Math.max(0,e.hp/e.maxhp),3)}
   for(const b of BF)if(!P.dead&&Math.hypot(P.x-b.x,P.y-b.y)<40){const[sx,sy]=scr(b.x,112,b.y);g.fillStyle='#bfefff';g.font='13px Georgia';g.textAlign='center';g.fillText('R: attune   L: ascend',sx,sy);g.textAlign='left'}
+  if(portal&&!P.dead&&Math.hypot(P.x-portal.x,P.y-portal.y)<52){const[sx,sy]=scr(portal.x,96,portal.y);g.fillStyle=portal.c;g.font='14px Georgia';g.textAlign='center';g.fillText(portal.final?'The final portal hums...':'Step into the portal',sx,sy);g.textAlign='left'}
   {const[sx,sy]=scr(P.x,20,P.y),vg=g.createRadialGradient(sx,sy,110,sx,sy,460);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.55)');g.fillStyle=vg;g.fillRect(0,0,W,H)}
   if(hitFlash>0){g.fillStyle='rgba(160,0,0,'+hitFlash*1.2+')';g.fillRect(0,0,W,H)}
   if(P.cast>0&&P.castType.startsWith('spell')&&P.spellTarget){const i=+P.castType.slice(5),s=SPELLS[i],t=P.spellTarget;
